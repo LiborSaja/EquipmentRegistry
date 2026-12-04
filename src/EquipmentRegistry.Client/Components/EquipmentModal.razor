@@ -1,0 +1,199 @@
+@* Rendered by Blazor (no Bootstrap JavaScript): the modal is in the markup only while it is open. *@
+@if (_isVisible)
+{
+    <div class="modal-backdrop show"></div>
+    <div class="modal show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="equipment-modal-title">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="equipment-modal-title" class="modal-title fs-5">@GetTitle()</h2>
+                    <button type="button" class="btn-close" aria-label="Zavřít" disabled="@_isSaving"
+                            @onclick="RequestClose"></button>
+                </div>
+
+                @if (_isLoading)
+                {
+                    <div class="modal-body">
+                        <StateMessage Kind="StateMessageKind.Loading" />
+                    </div>
+                }
+                else if (_editContext is null)
+                {
+                    <div class="modal-body">
+                        <div class="alert alert-danger mb-0" role="alert">@_loadErrorMessage</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="Close">Zavřít</button>
+                    </div>
+                }
+                else
+                {
+                    @* novalidate: the browser must not block the submit, the shared field rules report the errors in Czech. *@
+                    <EditForm EditContext="_editContext" OnValidSubmit="SaveAsync" novalidate>
+                        <div class="modal-body">
+                            @if (_errorMessage is not null)
+                            {
+                                <div class="alert @(_canReload ? "alert-warning" : "alert-danger")" role="alert">
+                                    <p class="mb-0">@_errorMessage</p>
+                                    @if (_errorDetails.Count > 0)
+                                    {
+                                        <ul class="mb-0 mt-2">
+                                            @foreach (var detail in _errorDetails)
+                                            {
+                                                <li>@detail</li>
+                                            }
+                                        </ul>
+                                    }
+                                    @if (_canReload)
+                                    {
+                                        <button type="button" class="btn btn-warning btn-sm mt-2" @onclick="ReloadAsync">
+                                            Načíst znovu
+                                        </button>
+                                        <span class="small ms-2">Vaše neuložené změny budou ztraceny.</span>
+                                    }
+                                </div>
+                            }
+
+                            @if (IsReadOnly)
+                            {
+                                <div class="alert alert-secondary" role="status">
+                                    Záznam je zrušený. Upravit ho lze až po obnovení.
+                                </div>
+                            }
+
+                            <fieldset disabled="@(IsReadOnly || _isRecordMissing || _isSaving)">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label for="equipment-inventory-number" class="form-label">Inventární číslo</label>
+                                        <InputText id="equipment-inventory-number" class="form-control" placeholder="INV-0000"
+                                                   @ref="_inventoryNumberInput" @bind-Value="_model.InventoryNumber" />
+                                        <ValidationMessage For="() => _model.InventoryNumber" />
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="equipment-name" class="form-label">Název</label>
+                                        <InputText id="equipment-name" class="form-control"
+                                                   maxlength="@EquipmentLimits.NameMaxLength" @bind-Value="_model.Name" />
+                                        <ValidationMessage For="() => _model.Name" />
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="equipment-category" class="form-label">Kategorie</label>
+                                        <InputSelect id="equipment-category" class="form-select" @bind-Value="_model.CategoryId">
+                                            <option value="">Vyberte kategorii</option>
+                                            @foreach (var category in Categories)
+                                            {
+                                                <option value="@category.Id">@category.Name</option>
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _model.CategoryId" />
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="equipment-status" class="form-label">Stav</label>
+                                        <InputSelect id="equipment-status" class="form-select" @bind-Value="_model.Status">
+                                            @foreach (var status in Enum.GetValues<EquipmentStatus>())
+                                            {
+                                                <option value="@status">@EnumDisplayHelper.GetStatusLabel(status)</option>
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _model.Status" />
+                                    </div>
+
+                                    @if (_model.Status == EquipmentStatus.Assigned)
+                                    {
+                                        <div class="col-md-6">
+                                            <label for="equipment-assigned-to" class="form-label">Přiděleno komu</label>
+                                            <InputText id="equipment-assigned-to" class="form-control"
+                                                       maxlength="@EquipmentLimits.AssignedToMaxLength"
+                                                       @bind-Value="_model.AssignedTo" />
+                                            <ValidationMessage For="() => _model.AssignedTo" />
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <label for="equipment-assigned-date" class="form-label">Datum přidělení</label>
+                                            <InputDate id="equipment-assigned-date" class="form-control"
+                                                       ParsingErrorMessage="@ErrorMessages.DateInvalid"
+                                                       @bind-Value="_model.AssignedDate" />
+                                            <ValidationMessage For="() => _model.AssignedDate" />
+                                        </div>
+                                    }
+
+                                    <div class="col-md-6">
+                                        <label for="equipment-purchase-date" class="form-label">Datum pořízení</label>
+                                        <InputDate id="equipment-purchase-date" class="form-control"
+                                                   ParsingErrorMessage="@ErrorMessages.DateInvalid"
+                                                   @bind-Value="_model.PurchaseDate" />
+                                        <ValidationMessage For="() => _model.PurchaseDate" />
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="equipment-purchase-price" class="form-label">Pořizovací cena (Kč)</label>
+                                        <InputNumber id="equipment-purchase-price" class="form-control" min="0" step="0.01"
+                                                     ParsingErrorMessage="@ErrorMessages.PurchasePriceNotNumber"
+                                                     @bind-Value="_model.PurchasePrice" />
+                                        <ValidationMessage For="() => _model.PurchasePrice" />
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="equipment-warranty-until" class="form-label">Záruka do</label>
+                                        <InputDate id="equipment-warranty-until" class="form-control"
+                                                   ParsingErrorMessage="@ErrorMessages.DateInvalid"
+                                                   @bind-Value="_model.WarrantyUntil" />
+                                        <ValidationMessage For="() => _model.WarrantyUntil" />
+                                    </div>
+
+                                    @if (IsReadOnly)
+                                    {
+                                        <div class="col-md-6">
+                                            <label for="equipment-deleted-at" class="form-label">Zrušeno dne</label>
+                                            <input id="equipment-deleted-at" type="text" class="form-control" readonly
+                                                   value="@GetDeletedAtText()" />
+                                        </div>
+                                    }
+
+                                    <div class="col-12">
+                                        <label for="equipment-note" class="form-label">Poznámka</label>
+                                        <InputTextArea id="equipment-note" class="form-control" rows="3"
+                                                       maxlength="@EquipmentLimits.NoteMaxLength" @bind-Value="_model.Note" />
+                                        <ValidationMessage For="() => _model.Note" />
+                                    </div>
+                                </div>
+                            </fieldset>
+                        </div>
+
+                        <div class="modal-footer">
+                            @if (IsReadOnly || _isRecordMissing)
+                            {
+                                <button type="button" class="btn btn-outline-secondary" @onclick="Close">Zavřít</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-outline-secondary" disabled="@_isSaving"
+                                        @onclick="RequestClose">
+                                    Storno
+                                </button>
+                                <button type="submit" class="btn btn-primary" disabled="@_isSaving">
+                                    @if (_isSaving)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                                    }
+                                    Uložit
+                                </button>
+                            }
+                        </div>
+                    </EditForm>
+                }
+            </div>
+        </div>
+    </div>
+
+    <ConfirmDialog IsVisible="_isCloseConfirmVisible"
+                   Title="Neuložené změny"
+                   Message="Zavřít bez uložení? Neuložené změny budou ztraceny."
+                   ConfirmText="Zavřít bez uložení"
+                   CancelText="Pokračovat v úpravách"
+                   ConfirmButtonClass="btn-danger"
+                   OnConfirm="Close"
+                   OnCancel="CancelClose" />
+}

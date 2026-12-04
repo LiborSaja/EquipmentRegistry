@@ -2,6 +2,12 @@
 
 <PageTitle>Evidence firemního vybavení</PageTitle>
 
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <button type="button" class="btn btn-primary" disabled="@(_categories.Count == 0)" @onclick="OpenCreateModal">
+        Nový záznam
+    </button>
+</div>
+
 <section class="mb-3">
     <EquipmentFilters Search="@_query.Search"
                       CategoryId="@_query.CategoryId"
@@ -13,6 +19,15 @@
                       OnStatusChanged="HandleStatusChangedAsync"
                       OnIncludeDeletedChanged="HandleIncludeDeletedChangedAsync" />
 </section>
+
+@if (_actionMessage is not null)
+{
+    <div class="alert @(_actionFailed ? "alert-warning" : "alert-success") alert-dismissible"
+         role="@(_actionFailed ? "alert" : "status")">
+        @_actionMessage
+        <button type="button" class="btn-close" aria-label="Zavřít zprávu" @onclick="DismissActionMessage"></button>
+    </div>
+}
 
 @if (_errorMessage is not null)
 {
@@ -33,7 +48,10 @@ else
         <EquipmentTable Items="@_result.Items"
                         SortBy="@_query.SortBy"
                         SortDir="@_query.SortDir"
-                        OnSort="HandleSortAsync" />
+                        OnSort="HandleSortAsync"
+                        OnEdit="OpenRecordAsync"
+                        OnDelete="RequestDelete"
+                        OnRestore="RestoreAsync" />
 
         <Pagination Page="@_result.Page"
                     TotalPages="@_result.TotalPages"
@@ -41,3 +59,14 @@ else
                     OnPageChanged="HandlePageChangedAsync" />
     </div>
 }
+
+<EquipmentModal @ref="_equipmentModal" Categories="@_categories" OnSaved="HandleSavedAsync" />
+
+<ConfirmDialog IsVisible="@(_itemToDelete is not null)"
+               Title="Zrušit záznam"
+               Message="@GetDeleteQuestion()"
+               ConfirmText="Zrušit záznam"
+               CancelText="Ponechat"
+               ConfirmButtonClass="btn-danger"
+               OnConfirm="DeleteConfirmedAsync"
+               OnCancel="CancelDelete" />

@@ -30,12 +30,15 @@ public static class ErrorMessages
     public const string AssignedDateInFuture = "Datum přidělení nesmí být v budoucnosti.";
     public const string AssignedDateBeforePurchaseDate = "Datum přidělení nesmí být dříve než datum pořízení.";
 
+    public const string DateInvalid = "Zadejte platné datum.";
+
     public const string PurchaseDateRequired = "Datum pořízení je povinné.";
     public const string PurchaseDateInFuture = "Datum pořízení nesmí být v budoucnosti.";
 
     public const string WarrantyUntilBeforePurchaseDate = "Záruka do nesmí být dříve než datum pořízení.";
 
     public const string PurchasePriceRequired = "Pořizovací cena je povinná.";
+    public const string PurchasePriceNotNumber = "Pořizovací cena musí být číslo.";
     public const string PurchasePriceNegative = "Pořizovací cena nesmí být záporná.";
     public static readonly string PurchasePriceTooManyDecimals = $"Pořizovací cena může mít nejvýše {EquipmentLimits.PriceMaxDecimals} desetinná místa.";
 

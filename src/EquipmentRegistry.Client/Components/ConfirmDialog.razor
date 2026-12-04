@@ -1,0 +1,92 @@
+@* Rendered by Blazor (no Bootstrap JavaScript); the confirm-dialog classes keep it above the equipment popup. *@
+@if (IsVisible)
+{
+    <div class="modal-backdrop show confirm-dialog-backdrop"></div>
+    <div class="modal show d-block confirm-dialog" tabindex="-1" role="alertdialog" aria-modal="true"
+         aria-labelledby="@_titleId" aria-describedby="@_messageId">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="@_titleId" class="modal-title fs-5">@Title</h2>
+                </div>
+                <div class="modal-body">
+                    <p id="@_messageId" class="mb-0">@Message</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @ref="_cancelButton" @onclick="OnCancel">
+                        @CancelText
+                    </button>
+                    <button type="button" class="btn @ConfirmButtonClass" @onclick="OnConfirm">@ConfirmText</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    // Each instance needs its own ids, because the page and the popup both contain a dialog.
+    private readonly string _titleId = $"confirm-title-{Guid.NewGuid():N}";
+    private readonly string _messageId = $"confirm-message-{Guid.NewGuid():N}";
+    private ElementReference _cancelButton;
+    private bool _wasVisible;
+
+    /// <summary>
+    /// True when the dialog is shown.
+    /// </summary>
+    [Parameter]
+    public bool IsVisible { get; set; }
+
+    /// <summary>
+    /// Title of the dialog.
+    /// </summary>
+    [Parameter]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The question the user confirms.
+    /// </summary>
+    [Parameter]
+    public string Message { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Text of the confirm button.
+    /// </summary>
+    [Parameter]
+    public string ConfirmText { get; set; } = "Potvrdit";
+
+    /// <summary>
+    /// Text of the cancel button.
+    /// </summary>
+    [Parameter]
+    public string CancelText { get; set; } = "Zpět";
+
+    /// <summary>
+    /// Bootstrap class of the confirm button, e.g. btn-danger for a destructive action.
+    /// </summary>
+    [Parameter]
+    public string ConfirmButtonClass { get; set; } = "btn-primary";
+
+    /// <summary>
+    /// Raised by the confirm button; the parent hides the dialog and performs the action.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnConfirm { get; set; }
+
+    /// <summary>
+    /// Raised by the cancel button; the parent hides the dialog.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The safe choice gets the focus when the dialog appears, so pressing Enter does not confirm by accident.
+        var hasJustOpened = IsVisible && !_wasVisible;
+        _wasVisible = IsVisible;
+        if (hasJustOpened)
+        {
+            await _cancelButton.FocusAsync();
+        }
+    }
+}

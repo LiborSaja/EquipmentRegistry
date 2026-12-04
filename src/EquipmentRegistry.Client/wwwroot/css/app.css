@@ -36,6 +36,15 @@ a, .btn-link {
     color: red;
 }
 
+/* The confirm dialog can be opened over the equipment popup, so it is placed above the popup and its backdrop. */
+.modal-backdrop.confirm-dialog-backdrop {
+    z-index: 1060;
+}
+
+.modal.confirm-dialog {
+    z-index: 1065;
+}
+
 #blazor-error-ui {
     color-scheme: light only;
     background: lightyellow;
