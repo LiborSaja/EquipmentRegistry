@@ -29,7 +29,9 @@ Jednostránková webová aplikace pro evidenci firemního vybavení (notebooky, 
 **Seznam vybavení**
 
 - tabulka s hlavními údaji: inventární číslo, název, kategorie, stav, přiděleno,
-- řazení kliknutím na záhlaví sloupce,
+- u každého řádku akce Detail/Upravit a Zrušit, u zrušených záznamů Obnovit,
+- nad tabulkou tlačítka Nový záznam a Export CSV,
+- řazení kliknutím na záhlaví kteréhokoli sloupce (kategorie a přiděleno se řadí podle zobrazeného jména),
 - fulltextové hledání v inventárním čísle a názvu (bez ohledu na velikost písmen a diakritiku),
 - filtr podle kategorie a stavu, přepínač „Zobrazit zrušené“,
 - stránkování po 10 záznamech **na straně serveru**,
@@ -37,21 +39,31 @@ Jednostránková webová aplikace pro evidenci firemního vybavení (notebooky, 
 
 **Popup okno** – jedno modální okno pro vytvoření, zobrazení i úpravu záznamu
 
+- u aktivního záznamu se okno otevře rovnou pro úpravu, zrušený záznam je jen pro čtení včetně data
+  zrušení (upravit ho lze až po obnovení),
+- kategorie se vybírá z rozbalovacího seznamu (číselník je předvyplněný v `categories.json`, správa
+  v UI není potřeba),
 - validace na klientu i na serveru, chyby se zobrazují u konkrétních polí,
 - po uložení se okno zavře a tabulka obnoví bez načtení celé stránky,
 - zavření s neuloženými změnami vyžaduje potvrzení.
 
 **Zrušení záznamu (soft delete)**
 
+- zrušení vyžaduje potvrzení,
 - záznam se fyzicky nemaže, nastaví se příznak a datum zrušení,
 - zrušené záznamy jsou skryté, po zapnutí přepínače se zobrazí přeškrtnutě a lze je obnovit,
 - vybavení ve stavu _Přiděleno_ nelze zrušit.
 
 **Obchodní pravidla**
 
-- inventární číslo je povinné, ve formátu `INV-0000` a jedinečné i mezi zrušenými záznamy,
-- stav _Přiděleno_ vyžaduje jméno zaměstnance a datum přidělení, ostatní stavy je nesmí mít vyplněné,
+- inventární číslo je povinné, ve formátu `INV-0000` a jedinečné i mezi zrušenými záznamy; lze ho
+  změnit, jedinečnost se kontroluje i při úpravě,
+- název je povinný (max. 100 znaků), poznámka nepovinná (max. 1000 znaků),
+- kategorie je povinná a musí existovat v číselníku,
+- stav _Přiděleno_ vyžaduje jméno zaměstnance (max. 100 znaků) a datum přidělení, ostatní stavy je
+  nesmí mít vyplněné,
 - datum pořízení nesmí být v budoucnosti, „Záruka do“ nesmí být dříve než datum pořízení,
+- datum přidělení nesmí být v budoucnosti ani dříve než datum pořízení,
 - pořizovací cena je nezáporné číslo s nejvýše dvěma desetinnými místy,
 - souběžná editace je chráněna kontrolou verze (optimistic concurrency).
 
@@ -59,19 +71,53 @@ Jednostránková webová aplikace pro evidenci firemního vybavení (notebooky, 
 
 ## Technologie
 
-| Oblast         | Volba                                                               |
-| -------------- | ------------------------------------------------------------------- |
-| Backend        | .NET 10 (LTS), ASP.NET Core Web API s controllery                   |
-| Frontend       | Blazor WebAssembly, hostovaný v API projektu                        |
-| Úložiště       | JSON soubory na disku (databáze se dle zadání nepoužívá)            |
-| Testy          | xUnit, `WebApplicationFactory` (integrační testy), Playwright (E2E) |
-| Správa balíčků | Central Package Management (`Directory.Packages.props`)             |
+| Oblast         | Volba                                                                       |
+| -------------- | --------------------------------------------------------------------------- |
+| Backend        | .NET 10 (LTS), ASP.NET Core Web API s controllery                           |
+| Frontend       | Blazor WebAssembly hostovaný v API projektu, vlastní komponenty + Bootstrap |
+| Úložiště       | JSON soubory na disku (databáze se dle zadání nepoužívá)                    |
+| Testy          | xUnit, `WebApplicationFactory` (integrační testy), Playwright (E2E)         |
+| Správa balíčků | Central Package Management (`Directory.Packages.props`)                     |
 
-**Proč Blazor WebAssembly:**
+Aplikace běží zcela offline, bez externích služeb a bez přihlašování.
 
-- celá aplikace je v jednom jazyce (C#) a spouští se jedním příkazem `dotnet run` – bez Node.js a `npm`,
-- klient i server sdílejí stejná DTO a stejná validační pravidla polí, takže se klientská a serverová validace nerozejdou,
-- server přesto zůstává zdrojem pravdy – klientská validace slouží jen pro okamžitou odezvu ve formuláři.
+**Proč Blazor, a ne React:**
+
+Obě možnosti jsou pro tuto aplikaci validní. Rozhodla přiměřenost: rozsah aplikace (jedna evidence,
+interní použití) nevyžaduje samostatný frontendový stack s vlastním jazykem, buildem a synchronizací
+typů s backendem. Blazor jsme zvolili, protože:
+
+- celá aplikace je v jednom jazyce a ekosystému (.NET), takže ji udrží jeden tým bez npm a JS build
+  nástrojů a spouští se jedním příkazem `dotnet run`,
+- klient a server sdílejí DTO i validační pravidla polí přímo přes projekt `Common`. U Reactu se tohle
+  běžně řeší generováním typů a schémat z OpenAPI – což je další nástroj a krok v buildu, který tu odpadá,
+- jde o interní firemní aplikaci, takže nevadí hlavní nevýhoda Blazor WebAssembly – pomalejší první
+  načtení.
+
+React by byl vhodnější při větším rozsahu – veřejná aplikace, samostatný frontendový tým nebo API sdílené
+více klienty. Backend je na frontendu nezávislý, takže by výměna klienta backend neovlivnila.
+
+Server je v obou případech zdrojem pravdy – klientská validace slouží jen pro okamžitou odezvu ve formuláři.
+
+**Proč WebAssembly, a ne Blazor Server / Interactive Auto:**
+
+- kód UI běží v prohlížeči a s backendem komunikuje **jen přes REST API** – frontend a backend jsou
+  skutečně oddělené, stejně jako by byly u Reactu. U Blazor Serveru by komponenty mohly volat business
+  vrstvu napřímo a API by bylo jen formalita,
+- režim Auto kombinuje oba přístupy (kód musí fungovat na serveru i v prohlížeči), což přidává
+  složitost, kterou aplikace nepotřebuje,
+- nevýhodou je pomalejší první načtení (stahuje se .NET runtime), což u interní firemní aplikace nevadí.
+
+**Proč controllery, a ne minimal API:**
+
+Pro tuto aplikaci jsou obě možnosti rovnocenné – žádná technická potřeba projektu mezi nimi nerozhoduje.
+Rozhodla zavedenost: controllery jsou standard ve většině existujících .NET projektů, takže je kód hned
+čitelný pro většinu .NET vývojářů.
+
+**Proč vlastní komponenty, a ne knihovna (MudBlazor, Radzen):**
+
+Aplikace potřebuje jen tabulku, stránkování, modální okno a potvrzovací dialog – celá knihovna by byla
+zbytečná závislost. Vzhled zajišťuje Bootstrap ze šablony.
 
 ---
 
@@ -85,7 +131,11 @@ Jednostránková webová aplikace pro evidenci firemního vybavení (notebooky, 
 dotnet run --project src/EquipmentRegistry.Api
 ```
 
-Aplikace pak poběží na adrese vypsané v konzoli (např. `https://localhost:5001`).
+Aplikace pak poběží na adrese vypsané v konzoli (např. `http://localhost:5000`).
+
+Pro jednoduché spuštění na jakémkoli počítači běží aplikace lokálně na HTTP – bez nutnosti instalovat
+a důvěřovat vývojovému certifikátu. V produkci by běžela na HTTPS, typicky za reverzní proxy (IIS,
+nginx) s platným certifikátem.
 
 **Vlastní datový adresář:**
 
@@ -159,13 +209,12 @@ public async Task<IActionResult> Update(Guid id, SaveEquipmentRequest request, C
 
 **Business (managery)** – třídy s business logikou se jmenují `*Manager` (`EquipmentManager`,
 `CategoryManager`, `EquipmentExportManager`), aby se nepletly s pojmem „service“, který .NET používá
-pro cokoli registrovaného v DI. Obsahují veškerou logiku: validace, obchodní pravidla, kontrola verze, jedinečnost
-inventárního čísla, soft delete a obnova, filtrování, řazení, stránkování a export. O HTTP nic neví –
-vrací `OperationResult`.
+pro cokoli registrovaného v DI. Zajišťují validaci, vyhodnocení obchodních pravidel, soft delete, obnovu,
+filtrování, řazení, stránkování a export. Výsledek zápisu z repozitáře převedou na `OperationResult`.
 
-**DataAccess (repozitáře)** – jen práce s daty, žádná pravidla. Business vrstva zná pouze rozhraní
-`IEquipmentRepository` / `ICategoryRepository`, takže výměna JSON úložiště za databázi znamená napsat
-novou implementaci a změnit jeden řádek v registraci DI.
+**DataAccess (repozitáře)** – zajišťují přístup k datům a při zápisu vynucují jedinečnost inventárního
+čísla a kontrolu verze. Business vrstva zná pouze rozhraní `IEquipmentRepository` / `ICategoryRepository`,
+takže výměna JSON úložiště za databázi znamená napsat novou implementaci a změnit registraci DI.
 
 **Common** – věci sdílené všemi vrstvami, které nejsou business logikou: DTO, result pattern, enumy,
 konstanty, čistá validační pravidla polí a helpery (formát inventárního čísla, práce s cenou,
@@ -175,9 +224,10 @@ odstranění diakritiky, české řazení, tvorba CSV).
 
 1. **Client** – `EquipmentApiClient` pošle `PUT /api/equipment/{id}` včetně `version`.
 2. **Controller** – předá požadavek manageru.
-3. **Manager** – zvaliduje data, ověří existenci záznamu a jedinečnost inventárního čísla, namapuje
-   request na entitu.
-4. **Repository** – uvnitř zámku ověří verzi, zvýší ji a atomicky zapíše soubor.
+3. **Manager** – zvaliduje vstupní data, ověří kategorii a namapuje request na entitu.
+4. **Repository** – pod jedním zámkem načte aktuální záznam, ověří jeho verzi a jedinečnost inventárního
+   čísla včetně zrušených záznamů. Z kontroly jedinečnosti vynechá upravovaný záznam. Pokud kontroly projdou,
+   zvýší verzi a atomicky zapíše soubor.
 5. **Controller** – převede výsledek: `200` / `400` (chyby polí) / `404` / `409`.
 6. **Client** – zavře popup a obnoví tabulku, případně zobrazí chyby u polí nebo hlášku o konfliktu.
 
@@ -195,7 +245,7 @@ EquipmentRegistry/
 │   ├── EquipmentRegistry.Common/        sdílené: Dto, Results, Enums, Constants, Validation, Helpers, Extensions
 │   ├── EquipmentRegistry.DataAccess/    Entities, Interfaces, Repositories, Storage (JsonFileStore), Options
 │   ├── EquipmentRegistry.Business/      Interfaces, Managers, Validation, Queries, Mapping, Time
-│   ├── EquipmentRegistry.Api/           Controllers, Extensions, ErrorHandling, App_Data, Program.cs
+│   ├── EquipmentRegistry.Api/           Controllers, Extensions, ErrorHandling, data, Program.cs
 │   └── EquipmentRegistry.Client/        Pages, Components, Services, Models, wwwroot
 └── tests/
     ├── EquipmentRegistry.UnitTests/         Common, Business, DataAccess
@@ -240,19 +290,25 @@ Hlavní komponenty klienta:
 | `409` | záznam mezitím upravil někdo jiný, nebo pokus o zrušení přiděleného vybavení                |
 | `500` | neočekávaná chyba (zalogována přes `ILogger`)                                               |
 
+Verzi záznamu uživatel nikdy nezadává – klient si ji pamatuje z načteného záznamu a sám ji posílá zpět.
+U úpravy, zrušení i obnovení je **povinná**: požadavek bez verze server odmítne s `400`, aby nešlo kontrolu
+souběžné editace obejít.
+
 ---
 
 ## Klíčová rozhodnutí
 
 ### Vlastní result pattern místo výjimek
 
-Managery očekávané chyby nevyhazují, ale **vracejí** `OperationResult<T>` s typem chyby `Validation`,
-`NotFound` nebo `Conflict`. Z podpisu metody je tak vidět, že může selhat, a řízení toku nestojí na
-výjimkách. Business vrstva chyby nepojmenovává podle HTTP – převod na `400/404/409` dělá až
+Validační chyby, nenalezený záznam a konflikt verzí jsou v této aplikaci běžné, očekávané situace
+(uživatel zadá chybná data, záznam mezitím změní někdo jiný), ne výjimečné stavy. Managery je proto
+nevyhazují jako výjimky, ale **vracejí** `OperationResult<T>` s typem chyby `Validation`, `NotFound`
+nebo `Conflict`. Z podpisu metody je tak vidět, že může selhat. Business vrstva chyby nepojmenovává podle HTTP – převod na `400/404/409` dělá až
 `ToActionResult()` v API. Výjimky zůstávají jen pro neočekávané chyby, které zachytí
 `GlobalExceptionHandler` a vrátí `500`.
 
-Result pattern je napsaný vlastní (bez knihovny), aby byl jednoduchý a celý vysvětlitelný.
+Result pattern je napsaný vlastní (bez knihovny) – aplikace potřebuje jen tři typy chyb a chyby
+u polí, což je pár desítek řádků kódu, takže knihovna by byla zbytečná závislost.
 
 ### Dependency injection
 
@@ -265,14 +321,28 @@ Result pattern je napsaný vlastní (bez knihovny), aby byl jednoduchý a celý 
 ### Ukládání do JSON souborů
 
 - Při startu se data načtou do paměti, dotazy běží nad nimi.
-- **Souběžné požadavky:** každý zápis prochází zámkem (`SemaphoreSlim`), takže dva současné zápisy
-  proběhnou postupně a žádný se neztratí.
+- Pole `updatedAt` z dodaných dat se zachovává a aktualizuje při každé změně, aby se při přepisu
+  souboru neztratilo. V datovém modelu zadání není, proto se v UI nezobrazuje.
+- **Souběžné požadavky:** vytvoření i úprava ověřují jedinečnost inventárního čísla pod stejným zámkem
+  (`SemaphoreSlim`), pod kterým ukládají změnu. Dva souběžné požadavky tak nemohou uložit stejné číslo
+  ke dvěma záznamům. Stav v paměti se aktualizuje až po úspěšném nahrazení souboru.
 - **Pád uprostřed zápisu:** data se zapíší nejdřív do dočasného souboru, ten se uloží na disk
   a teprve pak se atomicky přejmenuje přes původní soubor. Soubor tedy nikdy nezůstane napůl zapsaný.
 - **Úklid po pádu:** pokud při startu zůstal dočasný soubor po přerušeném zápisu, aplikace to zaloguje
   jako varování a soubor zahodí. Platná data jsou vždy v původním souboru – nedokončená změna nebyla
   uživateli nikdy potvrzena jako uložená.
-- Cesta k datovému adresáři je v `appsettings.json` (`Storage:DataDirectory`).
+- Cesta k datovému adresáři je v `appsettings.json` (`Storage:DataDirectory`, výchozí `data` –
+  `data/equipment.json` a `data/categories.json` podle zadání). Relativní cesta se počítá od kořene
+  aplikace, ne od složky, ze které se spouští `dotnet run`.
+
+### Logování
+
+Logování probíhá přes `ILogger`, úrovně se nastavují v `appsettings.json`:
+
+- **Information** – start aplikace (použitý datový adresář, počet načtených záznamů) a změny dat
+  (vytvoření, úprava, zrušení a obnovení s inventárním číslem),
+- **Warning** – odmítnuté konflikty verzí, úklid dočasného souboru po pádu,
+- **Error** – neočekávané chyby.
 
 ### Souběžná editace (optimistic concurrency)
 
@@ -281,14 +351,14 @@ uložené, znamená to, že záznam mezitím upravil někdo jiný – server vr�
 data znovu načíst. Zabraňuje to tomu, aby druhý uživatel tiše přepsal změny prvního starými daty
 z formuláře.
 
-Ověření verze a zápis probíhají v repozitáři uvnitř jednoho zámku, aby mezi kontrolou a zápisem
-nemohl proběhnout jiný zápis.
+Repozitář drží stejný zámek od kontroly verze až po dokončení zápisu. U úpravy pod tímto zámkem
+ověří také jedinečnost inventárního čísla.
 
 ### Validace na jednom místě
 
 Čistá pravidla polí (formát `INV-0000`, délky, data, cena, pole podmíněná stavem) jsou
 v `Common/Validation`. Používá je klient pro okamžitou odezvu i serverový `EquipmentValidator`,
-který navíc ověřuje pravidla vyžadující data (jedinečnost inventárního čísla, existence kategorie).
+který navíc ověřuje existenci kategorie. Jedinečnost inventárního čísla ověřuje repozitář při zápisu.
 Server je vždy zdrojem pravdy.
 
 ### Hledání a řazení v češtině
@@ -299,8 +369,15 @@ Server je vždy zdrojem pravdy.
 
 ### „Dnes“
 
-Datum „dnes“ (kontrola data pořízení v budoucnosti) se počítá v časovém pásmu Europe/Prague
-přes `TimeProvider`, aby šly hraniční případy spolehlivě testovat.
+Kontrola „datum pořízení nesmí být v budoucnosti“ závisí na tom, jaký je dnes den – a ten se liší podle
+časového pásma. Kdyby server běžel v jiném pásmu než uživatelé (např. v Dockeru nebo cloudu s UTC),
+datum „dnes“ by mohlo krátce po půlnoci vyjít jako „zítra“ a projít by validací neprošlo.
+
+- „Dnes“ se proto počítá v **časovém pásmu firmy** nastaveném v `appsettings.json`
+  (`Business:TimeZone`, výchozí `Europe/Prague`) – nezávisle na tom, kde server běží.
+  Pro firmu v jiné zemi stačí změnit nastavení, kód zůstává stejný.
+- Aktuální čas se získává přes `TimeProvider`, aby šlo v testech nastavit konkrétní „dnešek“
+  a spolehlivě otestovat hraniční případy.
 
 ---
 
@@ -320,8 +397,6 @@ přes `TimeProvider`, aby šly hraniční případy spolehlivě testovat.
     - Blazor komponenty mají popsané `[Parameter]` vlastnosti,
     - private metody a samozřejmé členy se nedokumentují.
 - **Komentáře** jen tam, kde z kódu není hned zřejmé **proč** se něco děje – ne co se děje.
-- **Dokumentace API:** `GenerateDocumentationFile` je zapnutý, takže XML dokumentace controllerů
-  a DTO se promítne do vygenerovaného popisu API (OpenAPI).
 - **Testy** se nedokumentují, jejich název popisuje scénář: `Metoda_Situace_OčekávanýVýsledek`
   (např. `Update_WithStaleVersion_ReturnsConflict`).
 
@@ -407,8 +482,12 @@ Práce probíhá po vrstvách:
 - **Jedna instance aplikace.** Zámek pro zápis i data v paměti patří jednomu běžícímu procesu.
   Řešení je kompletní pro jednu instanci, což odpovídá zadání. Pro běh ve více instancích je
   správnou cestou databáze, na kterou je aplikace díky repozitářům připravená.
-- **Celý soubor se přepisuje při každé změně.** Pro desítky tisíc záznamů by to bylo pomalé –
-  řešením je databáze (díky repozitářům bez zásahu do zbytku aplikace).
+- **Celý soubor se přepisuje při každé změně.** S rostoucím objemem dat roste i doba každého zápisu
+  a paměť, ve které jsou data drženy. Pro velké objemy je řešením databáze (díky repozitářům bez
+  zásahu do zbytku aplikace).
+- **Jedno časové pásmo pro celou aplikaci.** „Dnes“ se počítá v časovém pásmu firmy z konfigurace.
+  Pokud by aplikaci používali současně lidé v různých časových pásmech, dalším krokem by bylo
+  počítat „dnes“ podle časového pásma konkrétního uživatele (posílaného z prohlížeče).
 - **Konflikt verzí je hrubý** – stačí, aby kdokoli změnil jakékoli pole. Dalším krokem by mohlo
   být posílání jen změněných polí (PATCH) a konflikt hlásit jen při změně stejného pole.
 - **Rozšíření o další oblasti → modulární monolit.** Aplikace má zatím jedinou oblast (evidence
