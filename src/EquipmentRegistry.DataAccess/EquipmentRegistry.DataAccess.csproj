@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\EquipmentRegistry.Common\EquipmentRegistry.Common.csproj" />
+  </ItemGroup>
+
+</Project>

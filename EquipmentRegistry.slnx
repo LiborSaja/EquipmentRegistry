@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EquipmentRegistry.Api/EquipmentRegistry.Api.csproj" />
+    <Project Path="src/EquipmentRegistry.Business/EquipmentRegistry.Business.csproj" />
+    <Project Path="src/EquipmentRegistry.Client/EquipmentRegistry.Client.csproj" />
+    <Project Path="src/EquipmentRegistry.Common/EquipmentRegistry.Common.csproj" />
+    <Project Path="src/EquipmentRegistry.DataAccess/EquipmentRegistry.DataAccess.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EquipmentRegistry.E2ETests/EquipmentRegistry.E2ETests.csproj" />
+    <Project Path="tests/EquipmentRegistry.IntegrationTests/EquipmentRegistry.IntegrationTests.csproj" />
+    <Project Path="tests/EquipmentRegistry.UnitTests/EquipmentRegistry.UnitTests.csproj" />
+  </Folder>
+</Solution>

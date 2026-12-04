@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EquipmentRegistry.Business\EquipmentRegistry.Business.csproj" />
+    <ProjectReference Include="..\EquipmentRegistry.Client\EquipmentRegistry.Client.csproj" />
+    <ProjectReference Include="..\EquipmentRegistry.Common\EquipmentRegistry.Common.csproj" />
+  </ItemGroup>
+
+</Project>
