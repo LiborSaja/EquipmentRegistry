@@ -1,0 +1,109 @@
+<div class="row g-3 align-items-end">
+    <div class="col-12 col-md-4">
+        <label for="filter-search" class="form-label">Hledat</label>
+        <input id="filter-search" type="search" class="form-control" placeholder="Inventární číslo nebo název"
+               @bind:get="Search" @bind:set="OnSearchChanged.InvokeAsync" @bind:event="oninput" />
+    </div>
+
+    <div class="col-12 col-sm-6 col-md-3">
+        <label for="filter-category" class="form-label">Kategorie</label>
+        <select id="filter-category" class="form-select" value="@(CategoryId?.ToString() ?? string.Empty)"
+                @onchange="HandleCategoryChangedAsync">
+            <option value="">Všechny kategorie</option>
+            @foreach (var category in Categories)
+            {
+                <option value="@category.Id">@category.Name</option>
+            }
+        </select>
+    </div>
+
+    <div class="col-12 col-sm-6 col-md-3">
+        <label for="filter-status" class="form-label">Stav</label>
+        <select id="filter-status" class="form-select" value="@(Status?.ToString() ?? string.Empty)"
+                @onchange="HandleStatusChangedAsync">
+            <option value="">Všechny stavy</option>
+            @foreach (var status in Enum.GetValues<EquipmentStatus>())
+            {
+                <option value="@status">@EnumDisplayHelper.GetStatusLabel(status)</option>
+            }
+        </select>
+    </div>
+
+    <div class="col-12 col-md-2">
+        <div class="form-check mb-2">
+            <input id="filter-include-deleted" type="checkbox" class="form-check-input"
+                   @bind:get="IncludeDeleted" @bind:set="OnIncludeDeletedChanged.InvokeAsync" />
+            <label for="filter-include-deleted" class="form-check-label">Zobrazit zrušené</label>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>
+    /// Current search text.
+    /// </summary>
+    [Parameter]
+    public string? Search { get; set; }
+
+    /// <summary>
+    /// Selected category; null for all categories.
+    /// </summary>
+    [Parameter]
+    public Guid? CategoryId { get; set; }
+
+    /// <summary>
+    /// Selected status; null for all statuses.
+    /// </summary>
+    [Parameter]
+    public EquipmentStatus? Status { get; set; }
+
+    /// <summary>
+    /// True when cancelled records are shown.
+    /// </summary>
+    [Parameter]
+    public bool IncludeDeleted { get; set; }
+
+    /// <summary>
+    /// Categories offered in the category filter.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<CategoryDto> Categories { get; set; } = [];
+
+    /// <summary>
+    /// Raised on every keystroke in the search box; the parent debounces the reload.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string?> OnSearchChanged { get; set; }
+
+    /// <summary>
+    /// Raised with the selected category, or null for all categories.
+    /// </summary>
+    [Parameter]
+    public EventCallback<Guid?> OnCategoryChanged { get; set; }
+
+    /// <summary>
+    /// Raised with the selected status, or null for all statuses.
+    /// </summary>
+    [Parameter]
+    public EventCallback<EquipmentStatus?> OnStatusChanged { get; set; }
+
+    /// <summary>
+    /// Raised when the „Zobrazit zrušené“ checkbox changes.
+    /// </summary>
+    [Parameter]
+    public EventCallback<bool> OnIncludeDeletedChanged { get; set; }
+
+    private async Task HandleCategoryChangedAsync(ChangeEventArgs args)
+    {
+        Guid? categoryId = Guid.TryParse(args.Value as string, out var parsedId) ? parsedId : null;
+        await OnCategoryChanged.InvokeAsync(categoryId);
+    }
+
+    private async Task HandleStatusChangedAsync(ChangeEventArgs args)
+    {
+        EquipmentStatus? status = Enum.TryParse<EquipmentStatus>(args.Value as string, out var parsedStatus)
+            ? parsedStatus
+            : null;
+        await OnStatusChanged.InvokeAsync(status);
+    }
+}

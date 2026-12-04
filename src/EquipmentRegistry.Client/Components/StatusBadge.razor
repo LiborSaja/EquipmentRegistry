@@ -1,0 +1,21 @@
+<span class="badge @GetColorClass()">@EnumDisplayHelper.GetStatusLabel(Status)</span>
+
+@code {
+    /// <summary>
+    /// Status shown in the badge.
+    /// </summary>
+    [Parameter]
+    public EquipmentStatus Status { get; set; }
+
+    private string GetColorClass()
+    {
+        var colorClass = Status switch
+        {
+            EquipmentStatus.InStock => "text-bg-success",
+            EquipmentStatus.Assigned => "text-bg-primary",
+            EquipmentStatus.InRepair => "text-bg-warning",
+            _ => "text-bg-secondary"
+        };
+        return colorClass;
+    }
+}

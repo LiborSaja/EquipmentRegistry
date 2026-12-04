@@ -1,0 +1,99 @@
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <span class="text-body-secondary">Celkem záznamů: @TotalCount</span>
+
+    @if (TotalPages > 1)
+    {
+        <nav aria-label="Stránkování">
+            <ul class="pagination mb-0">
+                <li class="page-item @(Page <= 1 ? "disabled" : null)">
+                    <button type="button" class="page-link" disabled="@(Page <= 1)"
+                            @onclick="() => OnPageChanged.InvokeAsync(Page - 1)">
+                        Předchozí
+                    </button>
+                </li>
+
+                @foreach (var pageNumber in GetPageNumbers())
+                {
+                    if (pageNumber is null)
+                    {
+                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                    }
+                    else if (pageNumber == Page)
+                    {
+                        <li class="page-item active" aria-current="page"><span class="page-link">@pageNumber</span></li>
+                    }
+                    else
+                    {
+                        var targetPage = pageNumber.Value;
+                        <li class="page-item">
+                            <button type="button" class="page-link" @onclick="() => OnPageChanged.InvokeAsync(targetPage)">
+                                @targetPage
+                            </button>
+                        </li>
+                    }
+                }
+
+                <li class="page-item @(Page >= TotalPages ? "disabled" : null)">
+                    <button type="button" class="page-link" disabled="@(Page >= TotalPages)"
+                            @onclick="() => OnPageChanged.InvokeAsync(Page + 1)">
+                        Další
+                    </button>
+                </li>
+            </ul>
+        </nav>
+    }
+</div>
+
+@code {
+    // How many pages around the current page get their own button.
+    private const int PagesAroundCurrent = 2;
+
+    /// <summary>
+    /// Current page number starting at 1.
+    /// </summary>
+    [Parameter]
+    public int Page { get; set; }
+
+    /// <summary>
+    /// Number of pages; the page buttons are hidden when there is only one page.
+    /// </summary>
+    [Parameter]
+    public int TotalPages { get; set; }
+
+    /// <summary>
+    /// Number of all records matching the filter.
+    /// </summary>
+    [Parameter]
+    public int TotalCount { get; set; }
+
+    /// <summary>
+    /// Raised with the page number the user wants to show.
+    /// </summary>
+    [Parameter]
+    public EventCallback<int> OnPageChanged { get; set; }
+
+    // Returns the first page, the last page and the pages around the current one; null marks a gap (…).
+    private List<int?> GetPageNumbers()
+    {
+        var pageNumbers = new List<int?>();
+        var previousPage = 0;
+        for (var page = 1; page <= TotalPages; page++)
+        {
+            var isVisible = page == 1 || page == TotalPages || Math.Abs(page - Page) <= PagesAroundCurrent;
+            if (!isVisible)
+            {
+                continue;
+            }
+
+            if (page - previousPage > 1)
+            {
+                pageNumbers.Add(null);
+            }
+
+            pageNumbers.Add(page);
+            previousPage = page;
+        }
+
+        return pageNumbers;
+    }
+}

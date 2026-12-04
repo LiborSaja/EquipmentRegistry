@@ -1,0 +1,40 @@
+@switch (Kind)
+{
+    case StateMessageKind.Loading:
+        <div class="d-flex align-items-center gap-2 py-4 text-body-secondary" role="status">
+            <div class="spinner-border spinner-border-sm" aria-hidden="true"></div>
+            <span>Načítám…</span>
+        </div>
+        break;
+
+    case StateMessageKind.Error:
+        <div class="alert alert-danger d-flex align-items-center justify-content-between gap-3" role="alert">
+            <span>@ErrorMessage</span>
+            <button type="button" class="btn btn-outline-danger btn-sm" @onclick="OnRetry">Zkusit znovu</button>
+        </div>
+        break;
+
+    case StateMessageKind.Empty:
+        <div class="alert alert-secondary" role="status">Žádné záznamy neodpovídají filtru.</div>
+        break;
+}
+
+@code {
+    /// <summary>
+    /// Which message to show.
+    /// </summary>
+    [Parameter]
+    public StateMessageKind Kind { get; set; }
+
+    /// <summary>
+    /// Text of the error; used only for <see cref="StateMessageKind.Error"/>.
+    /// </summary>
+    [Parameter]
+    public string? ErrorMessage { get; set; }
+
+    /// <summary>
+    /// Raised by the „Zkusit znovu“ button of the error message.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnRetry { get; set; }
+}

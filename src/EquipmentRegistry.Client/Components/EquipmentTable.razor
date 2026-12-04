@@ -1,0 +1,138 @@
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                @foreach (var column in Columns)
+                {
+                    var sortColumn = column.SortColumn;
+                    <th scope="col" aria-sort="@GetAriaSort(sortColumn)">
+                        <button type="button" class="btn btn-link p-0 fw-semibold text-reset text-decoration-none"
+                                @onclick="() => OnSort.InvokeAsync(sortColumn)">
+                            @column.Label
+                            <span aria-hidden="true">@GetSortIndicator(sortColumn)</span>
+                        </button>
+                    </th>
+                }
+                <th scope="col" class="text-end">Akce</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Items)
+            {
+                var cellClass = item.IsDeleted ? "text-decoration-line-through text-body-secondary" : null;
+                var openLabel = item.IsDeleted ? "Detail" : "Upravit";
+                <tr @key="item.Id">
+                    <td class="@cellClass">
+                        @item.InventoryNumber
+                        @if (item.IsDeleted)
+                        {
+                            <span class="visually-hidden">(zrušeno)</span>
+                        }
+                    </td>
+                    <td class="@cellClass">@item.Name</td>
+                    <td class="@cellClass">@item.CategoryName</td>
+                    <td class="@cellClass"><StatusBadge Status="item.Status" /></td>
+                    <td class="@cellClass">@(string.IsNullOrEmpty(item.AssignedTo) ? "—" : item.AssignedTo)</td>
+                    <td class="text-end text-nowrap">
+                        <button type="button" class="btn btn-outline-primary btn-sm"
+                                aria-label="@($"{openLabel} {item.InventoryNumber}")"
+                                @onclick="() => OnEdit.InvokeAsync(item)">
+                            @openLabel
+                        </button>
+                        @if (item.IsDeleted)
+                        {
+                            <button type="button" class="btn btn-outline-success btn-sm ms-1"
+                                    aria-label="@($"Obnovit {item.InventoryNumber}")"
+                                    @onclick="() => OnRestore.InvokeAsync(item)">
+                                Obnovit
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-outline-danger btn-sm ms-1"
+                                    aria-label="@($"Zrušit {item.InventoryNumber}")"
+                                    @onclick="() => OnDelete.InvokeAsync(item)">
+                                Zrušit
+                            </button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private static readonly (EquipmentSortColumn SortColumn, string Label)[] Columns =
+    [
+        (EquipmentSortColumn.InventoryNumber, "Inventární číslo"),
+        (EquipmentSortColumn.Name, "Název"),
+        (EquipmentSortColumn.Category, "Kategorie"),
+        (EquipmentSortColumn.Status, "Stav"),
+        (EquipmentSortColumn.AssignedTo, "Přiděleno")
+    ];
+
+    /// <summary>
+    /// Records on the current page.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<EquipmentListItemDto> Items { get; set; } = [];
+
+    /// <summary>
+    /// Column the list is sorted by; marked with the sort indicator.
+    /// </summary>
+    [Parameter]
+    public EquipmentSortColumn SortBy { get; set; }
+
+    /// <summary>
+    /// Direction of the sorting.
+    /// </summary>
+    [Parameter]
+    public SortDirection SortDir { get; set; }
+
+    /// <summary>
+    /// Raised with the column whose header was clicked; the parent decides the new sorting.
+    /// </summary>
+    [Parameter]
+    public EventCallback<EquipmentSortColumn> OnSort { get; set; }
+
+    /// <summary>
+    /// Raised by the Upravit button of an active record, or the Detail button of a cancelled record.
+    /// </summary>
+    [Parameter]
+    public EventCallback<EquipmentListItemDto> OnEdit { get; set; }
+
+    /// <summary>
+    /// Raised by the Zrušit button of an active record.
+    /// </summary>
+    [Parameter]
+    public EventCallback<EquipmentListItemDto> OnDelete { get; set; }
+
+    /// <summary>
+    /// Raised by the Obnovit button of a cancelled record.
+    /// </summary>
+    [Parameter]
+    public EventCallback<EquipmentListItemDto> OnRestore { get; set; }
+
+    private string? GetAriaSort(EquipmentSortColumn column)
+    {
+        if (column != SortBy)
+        {
+            return null;
+        }
+
+        var ariaSort = SortDir == SortDirection.Ascending ? "ascending" : "descending";
+        return ariaSort;
+    }
+
+    private string? GetSortIndicator(EquipmentSortColumn column)
+    {
+        if (column != SortBy)
+        {
+            return null;
+        }
+
+        var indicator = SortDir == SortDirection.Ascending ? "▲" : "▼";
+        return indicator;
+    }
+}
