@@ -2,9 +2,6 @@
 
 Jednostránková webová aplikace pro evidenci firemního vybavení (notebooky, monitory, telefony…), které se přiděluje zaměstnancům.
 
-> **Stav dokumentu:** první verze – popisuje plánovaný návrh a postup. Během implementace se bude doplňovat
-> (přesné příkazy, výsledky testů, známá omezení).
-
 ---
 
 ## Obsah
@@ -123,19 +120,22 @@ zbytečná závislost. Vzhled zajišťuje Bootstrap ze šablony.
 
 ## Spuštění
 
-> Doplní se po implementaci. Plánovaný stav:
-
-**Požadavky:** .NET 10 SDK.
+**Požadavky:** .NET 10 SDK (verze je zafixovaná v `global.json` na 10.0.404, povolena je novější
+10.0.x). Při prvním sestavení se stáhnou NuGet balíčky, potom aplikace běží zcela offline.
 
 ```bash
 dotnet run --project src/EquipmentRegistry.Api
 ```
 
-Aplikace pak poběží na adrese vypsané v konzoli (např. `http://localhost:5000`).
+Aplikace poběží na adrese `http://localhost:5000` (otevře se v prohlížeči). Při startu se v konzoli
+zaloguje použitý datový adresář a počet načtených záznamů.
 
 Pro jednoduché spuštění na jakémkoli počítači běží aplikace lokálně na HTTP – bez nutnosti instalovat
 a důvěřovat vývojovému certifikátu. V produkci by běžela na HTTPS, typicky za reverzní proxy (IIS,
 nginx) s platným certifikátem.
+
+Výchozí data jsou v `src/EquipmentRegistry.Api/data/` (přiložená testovací sada). Aplikace soubory při
+změnách přepisuje – pro opakované zkoušení stačí vrátit jejich obsah přes `git checkout -- src/EquipmentRegistry.Api/data`.
 
 **Vlastní datový adresář:**
 
@@ -143,13 +143,40 @@ nginx) s platným certifikátem.
 dotnet run --project src/EquipmentRegistry.Api -- --Storage:DataDirectory=C:/cesta/k/datum
 ```
 
-**Testy:**
+Například velká sada (1000 záznamů): `--Storage:DataDirectory=../../tests/TestData/velka-sada`
+(relativní cesta se počítá od složky projektu `src/EquipmentRegistry.Api`). Pozor, aplikace soubory
+v adresáři přepisuje.
+
+### Testy
+
+Unit a integrační testy nepotřebují nic dalšího:
+
+```bash
+dotnet test --filter "FullyQualifiedName!~E2ETests"
+```
+
+E2E test (Playwright) potřebuje jednorázově stáhnout prohlížeč Chromium. Po prvním sestavení:
+
+```powershell
+# Windows (PowerShell 5.1)
+dotnet build
+powershell -ExecutionPolicy Bypass -File tests/EquipmentRegistry.E2ETests/bin/Debug/net10.0/playwright.ps1 install chromium
+```
+
+```bash
+# Linux / macOS / PowerShell 7
+dotnet build
+pwsh tests/EquipmentRegistry.E2ETests/bin/Debug/net10.0/playwright.ps1 install chromium
+```
+
+Poté se spustí všechny testy:
 
 ```bash
 dotnet test
 ```
 
-E2E testy potřebují jednorázově stáhnout prohlížeče pro Playwright (postup bude doplněn).
+Bez nainstalovaného prohlížeče E2E test selže s hláškou Playwrightu, která uvádí stejný instalační
+příkaz.
 
 ---
 
@@ -239,6 +266,8 @@ odstranění diakritiky, české řazení, tvorba CSV).
 EquipmentRegistry/
 ├── Directory.Build.props          společné nastavení projektů (net10.0, Nullable…)
 ├── Directory.Packages.props       centrální verze NuGet balíčků
+├── global.json                    verze .NET SDK
+├── nuget.config                   jen nuget.org – stejný restore na každém počítači
 ├── EquipmentRegistry.slnx         solution
 ├── README.md
 ├── src/
@@ -274,20 +303,25 @@ Hlavní komponenty klienta:
 | -------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`    | `/api/equipment`                        | seznam – parametry `page`, `pageSize`, `search`, `categoryId`, `status`, `includeDeleted`, `sortBy`, `sortDir`; vrací `{ items, totalCount, page, pageSize }` |
 | `GET`    | `/api/equipment/{id}`                   | detail záznamu                                                                                                                                                |
-| `POST`   | `/api/equipment`                        | vytvoření                                                                                                                                                     |
+| `POST`   | `/api/equipment`                        | vytvoření – vrací `201 Created` s hlavičkou `Location`                                                                                                        |
 | `PUT`    | `/api/equipment/{id}`                   | úprava (v těle `version`)                                                                                                                                     |
-| `DELETE` | `/api/equipment/{id}?version=N`         | zrušení (soft delete)                                                                                                                                         |
-| `POST`   | `/api/equipment/{id}/restore?version=N` | obnovení zrušeného záznamu                                                                                                                                    |
+| `DELETE` | `/api/equipment/{id}?version=N`         | zrušení (soft delete) – vrací záznam s novou verzí                                                                                                            |
+| `POST`   | `/api/equipment/{id}/restore?version=N` | obnovení zrušeného záznamu – vrací záznam s novou verzí                                                                                                       |
 | `GET`    | `/api/equipment/export`                 | CSV export – stejné filtry a řazení jako seznam, bez stránkování                                                                                              |
 | `GET`    | `/api/categories`                       | číselník kategorií                                                                                                                                            |
 
-**Chyby** vrací API v jednotném formátu `ProblemDetails`:
+Parametry seznamu: `sortBy` = `InventoryNumber` | `Name` | `Category` | `Status` | `AssignedTo`,
+`sortDir` = `Ascending` | `Descending` (velikost písmen nehraje roli), `status` = `InStock` | `Assigned` |
+`InRepair` | `Retired`. Výchozí je první stránka po 10 záznamech seřazená podle inventárního čísla;
+velikost stránky je omezená na 100 záznamů.
+
+**Chyby** vrací API v jednotném formátu `ProblemDetails` (česká hláška je v `title`):
 
 | Kód   | Kdy                                                                                         |
 | ----- | ------------------------------------------------------------------------------------------- |
 | `400` | validační chyba – `ValidationProblemDetails` s chybami podle polí (např. `inventoryNumber`) |
-| `404` | záznam neexistuje                                                                           |
-| `409` | záznam mezitím upravil někdo jiný, nebo pokus o zrušení přiděleného vybavení                |
+| `404` | záznam neexistuje (i neznámá cesta pod `/api`)                                              |
+| `409` | záznam mezitím upravil někdo jiný, pokus o zrušení přiděleného vybavení, úprava zrušeného záznamu |
 | `500` | neočekávaná chyba (zalogována přes `ILogger`)                                               |
 
 Verzi záznamu uživatel nikdy nezadává – klient si ji pamatuje z načteného záznamu a sám ji posílá zpět.
@@ -353,6 +387,15 @@ z formuláře.
 
 Repozitář drží stejný zámek od kontroly verze až po dokončení zápisu. U úpravy pod tímto zámkem
 ověří také jedinečnost inventárního čísla.
+
+Manager u úpravy, zrušení i obnovení kontroluje v tomto pořadí: chybějící verze (`400`) → záznam
+neexistuje (`404`) → zastaralá verze (`409`) → stav záznamu (zrušený záznam nelze upravit, přidělené
+vybavení nelze zrušit – `409`) → validace polí (`400`) → zápis. Zastaralá verze je před kontrolou stavu
+schválně: pokud záznam mezitím změnil někdo jiný, hláška o stavu by vycházela ze starých dat, kdežto
+„načtěte data znovu“ je správná rada. Pravidla stavu kontroluje manager na záznamu, který si přečetl –
+to je bezpečné, protože každá změna mezitím by změnila i verzi a zápis by skončil konfliktem.
+
+Duplicitní inventární číslo vrací `400` s chybou u pole (ne `409`) – uživatel ji opraví přímo ve formuláři.
 
 ### Validace na jednom místě
 
@@ -440,11 +483,15 @@ Vybrané dvě:
 
 ## Testy
 
-| Projekt            | Co testuje                                                                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `UnitTests`        | validační pravidla a hraniční hodnoty, helpery, české řazení, hledání bez diakritiky, managery, atomický a souběžný zápis do JSON, kontrolu verze |
-| `IntegrationTests` | celé API přes `WebApplicationFactory` – mimo jiné scénáře z přiložených testovacích dat                                                           |
-| `E2ETests`         | hlavní scénář v reálném prohlížeči (Playwright)                                                                                                   |
+| Projekt            | Počet | Co testuje                                                                                                                                        |
+| ------------------ | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UnitTests`        |   226 | validační pravidla a hraniční hodnoty, helpery, české řazení, hledání bez diakritiky, managery, atomický a souběžný zápis do JSON, kontrolu verze |
+| `IntegrationTests` |    34 | celé API přes `WebApplicationFactory` – mimo jiné scénáře z přiložených testovacích dat                                                           |
+| `E2ETests`         |     1 | hlavní scénář v reálném prohlížeči (Playwright)                                                                                                   |
+
+Všechny testy procházejí. Unit a integrační testy používají pevně nastavené „dnes“ (3. 12. 2026,
+ke kterému jsou připravena testovací data) přes `FakeTimeProvider`, takže výsledek nezávisí na dni
+spuštění. E2E test běží s reálným časem a zadává jen data v minulosti.
 
 Kontroly ověřované proti přiloženým datům:
 
@@ -477,8 +524,6 @@ Práce probíhá po vrstvách:
 
 ## Známá omezení a další kroky
 
-> Doplní se během implementace. Již nyní známé:
-
 - **Jedna instance aplikace.** Zámek pro zápis i data v paměti patří jednomu běžícímu procesu.
   Řešení je kompletní pro jednu instanci, což odpovídá zadání. Pro běh ve více instancích je
   správnou cestou databáze, na kterou je aplikace díky repozitářům připravená.
@@ -488,6 +533,17 @@ Práce probíhá po vrstvách:
 - **Jedno časové pásmo pro celou aplikaci.** „Dnes“ se počítá v časovém pásmu firmy z konfigurace.
   Pokud by aplikaci používali současně lidé v různých časových pásmech, dalším krokem by bylo
   počítat „dnes“ podle časového pásma konkrétního uživatele (posílaného z prohlížeče).
+- **„Dnes“ na klientu podle prohlížeče.** Klientská validace bere dnešní datum z počítače uživatele,
+  server z časového pásma firmy. Kolem půlnoci se mohou krátce lišit – rozhoduje vždy server.
+- **Poškozený požadavek vrací anglickou hlášku.** Neplatné JSON tělo nebo hodnota nečitelného typu
+  (např. text místo čísla) skončí standardní odpovědí ASP.NET `400` s anglickým textem. Klient takový
+  požadavek nikdy nepošle, proto se tyto hlášky nepřekládají.
+- **Klient se servíruje v prostředí Development nebo z publikovaného výstupu.** `dotnet run` používá
+  launch profil s prostředím Development, takže vše funguje. Při spuštění v prostředí Production bez
+  `dotnet publish` by statické soubory klienta (z odkazovaného projektu) nebyly k dispozici.
+- **CSV export neošetřuje vzorce.** Hodnota začínající `=`, `+`, `-` nebo `@` se v Excelu může
+  vyhodnotit jako vzorec. Pro interní aplikaci jsme to nechali, dalším krokem by bylo takové hodnoty
+  v `CsvWriter` prefixovat apostrofem.
 - **Konflikt verzí je hrubý** – stačí, aby kdokoli změnil jakékoli pole. Dalším krokem by mohlo
   být posílání jen změněných polí (PATCH) a konflikt hlásit jen při změně stejného pole.
 - **Rozšíření o další oblasti → modulární monolit.** Aplikace má zatím jedinou oblast (evidence
