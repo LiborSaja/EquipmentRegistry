@@ -151,7 +151,10 @@ na HTTP odpověď jedinou extension metodou:
 /// <returns>The updated record, or 400 / 404 / 409 as ProblemDetails.</returns>
 [HttpPut("{id:guid}")]
 public async Task<IActionResult> Update(Guid id, SaveEquipmentRequest request, CancellationToken ct)
-    => (await equipmentManager.UpdateAsync(id, request, ct)).ToActionResult(this);
+{
+    var result = await equipmentManager.UpdateAsync(id, request, ct);
+    return result.ToActionResult(this);
+}
 ```
 
 **Business (managery)** – třídy s business logikou se jmenují `*Manager` (`EquipmentManager`,
@@ -307,13 +310,15 @@ přes `TimeProvider`, aby šly hraniční případy spolehlivě testovat.
   (chybové hlášky, popisky v UI, názvy stavů) jsou česky a soustředěné na jednom místě.
 - **Pojmenování:** názvy tříd, metod a proměnných musí být samovysvětlující. Business třídy se
   jmenují `*Manager`, repozitáře `*Repository`.
+- **Zápis metod:** vždy s tělem ve složených závorkách (každá na vlastním řádku), bez zkráceného
+  zápisu `=>`. Mezivýsledky se ukládají do pojmenovaných proměnných – kód se lépe čte i ladí.
 - **XML dokumentace (`/// <summary>`):**
-  - každý typ má summary popisující jeho účel (jeden typ na soubor, hned pod file-scoped namespace),
-  - endpointy controllerů a veřejné metody managerů mají `<summary>`, `<param>` a `<returns>`,
-  - dokumentace se píše na rozhraní, implementace ji převezme přes `/// <inheritdoc />`,
-  - DTO a requesty (kontrakt API) mají popsané i vlastnosti,
-  - Blazor komponenty mají popsané `[Parameter]` vlastnosti,
-  - private metody a samozřejmé členy se nedokumentují.
+    - každý typ má summary popisující jeho účel (jeden typ na soubor, hned pod file-scoped namespace),
+    - endpointy controllerů a veřejné metody managerů mají `<summary>`, `<param>` a `<returns>`,
+    - dokumentace se píše na rozhraní, implementace ji převezme přes `/// <inheritdoc />`,
+    - DTO a requesty (kontrakt API) mají popsané i vlastnosti,
+    - Blazor komponenty mají popsané `[Parameter]` vlastnosti,
+    - private metody a samozřejmé členy se nedokumentují.
 - **Komentáře** jen tam, kde z kódu není hned zřejmé **proč** se něco děje – ne co se děje.
 - **Dokumentace API:** `GenerateDocumentationFile` je zapnutý, takže XML dokumentace controllerů
   a DTO se promítne do vygenerovaného popisu API (OpenAPI).
@@ -360,11 +365,11 @@ Vybrané dvě:
 
 ## Testy
 
-| Projekt            | Co testuje                                                                                                                                      |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Projekt            | Co testuje                                                                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `UnitTests`        | validační pravidla a hraniční hodnoty, helpery, české řazení, hledání bez diakritiky, managery, atomický a souběžný zápis do JSON, kontrolu verze |
-| `IntegrationTests` | celé API přes `WebApplicationFactory` – mimo jiné scénáře z přiložených testovacích dat                                                         |
-| `E2ETests`         | hlavní scénář v reálném prohlížeči (Playwright)                                                                                                 |
+| `IntegrationTests` | celé API přes `WebApplicationFactory` – mimo jiné scénáře z přiložených testovacích dat                                                           |
+| `E2ETests`         | hlavní scénář v reálném prohlížeči (Playwright)                                                                                                   |
 
 Kontroly ověřované proti přiloženým datům:
 
