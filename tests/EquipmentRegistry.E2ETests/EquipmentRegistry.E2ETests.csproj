@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Microsoft.Playwright" />
     <PackageReference Include="xunit" />
@@ -19,6 +20,11 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The test copies the data set into a temp directory and never changes the original. -->
+    <None Include="..\..\src\EquipmentRegistry.Api\data\*.json" LinkBase="TestData\BaseData" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
