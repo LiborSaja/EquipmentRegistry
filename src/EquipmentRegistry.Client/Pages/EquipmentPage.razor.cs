@@ -184,6 +184,13 @@ public partial class EquipmentPage(EquipmentApiClient equipmentApi, CategoryApiC
         }
     }
 
+    // Paging is not part of the URL, so the export contains all pages of the current filter.
+    private string GetExportUrl()
+    {
+        var url = equipmentApi.GetExportUrl(_query);
+        return url;
+    }
+
     private void OpenCreateModal()
     {
         _actionMessage = null;

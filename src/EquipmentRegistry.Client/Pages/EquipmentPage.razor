@@ -6,6 +6,8 @@
     <button type="button" class="btn btn-primary" disabled="@(_categories.Count == 0)" @onclick="OpenCreateModal">
         Nový záznam
     </button>
+    @* A plain link: the browser downloads the file itself, with the current filter and sorting in the URL. *@
+    <a class="btn btn-outline-secondary" href="@GetExportUrl()" download>Export CSV</a>
 </div>
 
 <section class="mb-3">
