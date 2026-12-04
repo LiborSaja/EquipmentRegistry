@@ -7,6 +7,7 @@
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
@@ -19,6 +20,12 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Both data sets; every test copies one into a temp directory and never changes the original. -->
+    <None Include="..\..\src\EquipmentRegistry.Api\data\*.json" LinkBase="TestData\BaseData" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\TestData\velka-sada\*.json" LinkBase="TestData\LargeData" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
