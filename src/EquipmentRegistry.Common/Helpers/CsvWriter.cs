@@ -11,7 +11,7 @@ public class CsvWriter
     private const char Separator = ';';
     private const string LineEnd = "\r\n";
 
-    private readonly StringBuilder builder = new();
+    private readonly StringBuilder _builder = new();
 
     /// <summary>
     /// Appends one line; values are escaped when needed.
@@ -21,8 +21,8 @@ public class CsvWriter
     {
         var escapedValues = values.Select(Escape);
         var line = string.Join(Separator, escapedValues);
-        builder.Append(line);
-        builder.Append(LineEnd);
+        _builder.Append(line);
+        _builder.Append(LineEnd);
     }
 
     /// <summary>
@@ -31,7 +31,7 @@ public class CsvWriter
     /// <returns>The CSV text.</returns>
     public override string ToString()
     {
-        var text = builder.ToString();
+        var text = _builder.ToString();
         return text;
     }
 
@@ -44,7 +44,7 @@ public class CsvWriter
     {
         var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
         byte[] preamble = encoding.GetPreamble();
-        byte[] content = encoding.GetBytes(builder.ToString());
+        byte[] content = encoding.GetBytes(_builder.ToString());
         byte[] bytes = [.. preamble, .. content];
         return bytes;
     }
