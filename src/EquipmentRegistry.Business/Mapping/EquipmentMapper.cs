@@ -61,21 +61,6 @@ public static class EquipmentMapper
     }
 
     /// <summary>
-    /// Creates the DTO of a category.
-    /// </summary>
-    /// <param name="category">The category.</param>
-    /// <returns>The category DTO.</returns>
-    public static CategoryDto ToCategoryDto(Category category)
-    {
-        var dto = new CategoryDto
-        {
-            Id = category.Id,
-            Name = category.Name
-        };
-        return dto;
-    }
-
-    /// <summary>
     /// Creates a new active record from validated values. The repository assigns its Id and version.
     /// </summary>
     /// <param name="values">Values that passed validation.</param>

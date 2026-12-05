@@ -18,7 +18,7 @@ public class CategoryManager(ICategoryRepository categoryRepository) : ICategory
 
         var result = categories
             .OrderBy(category => category.Name, CzechComparer.Instance)
-            .Select(EquipmentMapper.ToCategoryDto)
+            .Select(CategoryMapper.ToDto)
             .ToList();
         return result;
     }
