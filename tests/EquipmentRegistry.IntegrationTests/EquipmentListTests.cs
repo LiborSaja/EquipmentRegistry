@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using EquipmentRegistry.Common.Constants;
 using EquipmentRegistry.Common.Dto;
+using EquipmentRegistry.Common.Enums;
+using EquipmentRegistry.Common.Helpers;
 using EquipmentRegistry.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 
@@ -21,6 +23,31 @@ public class EquipmentListTests() : ApiTestBase(BaseDataSetPath)
         Assert.Equal(10, page.PageSize);
         Assert.Equal(10, page.Items.Count);
         Assert.All(page.Items, item => Assert.False(item.IsDeleted));
+    }
+
+    // The client builds its URLs with EquipmentQuery.ToQueryString, so the server must bind every parameter back.
+    [Fact]
+    public async Task GetList_QueryStringBuiltByClient_IsBoundByServer()
+    {
+        var query = new EquipmentQuery
+        {
+            Page = 2,
+            PageSize = 3,
+            Status = EquipmentStatus.Assigned,
+            IncludeDeleted = true,
+            SortBy = EquipmentSortColumn.Name,
+            SortDir = SortDirection.Descending
+        };
+
+        var page = await Client.GetFromJsonAsync<PagedResult<EquipmentListItemDto>>($"/api/equipment?{query.ToQueryString()}");
+
+        Assert.NotNull(page);
+        Assert.Equal(2, page.Page);
+        Assert.Equal(3, page.PageSize);
+        Assert.Equal(17, page.TotalCount);
+        Assert.All(page.Items, item => Assert.Equal(EquipmentStatus.Assigned, item.Status));
+        var names = page.Items.Select(item => item.Name).ToList();
+        Assert.Equal(names.OrderDescending(CzechComparer.Instance), names);
     }
 
     [Fact]

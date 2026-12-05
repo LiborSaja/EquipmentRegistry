@@ -13,26 +13,19 @@
             @foreach (var column in Columns)
             {
                 var sortColumn = column.SortColumn;
+                var filter = GetColumnFilter(sortColumn);
                 <th scope="col" class="text-nowrap" aria-sort="@GetAriaSort(sortColumn)">
                     <button type="button" class="btn btn-link p-0 fw-semibold text-reset text-decoration-none"
                             title="Seřadit" @onclick="() => OnSort.InvokeAsync(sortColumn)">
                         @column.Label<span class="ms-1" aria-hidden="true">@GetSortIndicator(sortColumn)</span>
                     </button>
-                    @if (sortColumn == EquipmentSortColumn.Category)
+                    @if (filter is not null)
                     {
                         <PopupMenu TriggerContent="@FunnelIcon"
-                                   TriggerClass="@GetFilterButtonClass(CategoryId is not null)"
-                                   TriggerLabel="@GetFilterLabel("Filtrovat podle kategorie", CategoryId is not null)"
-                                   MenuLabel="Filtr kategorie"
-                                   Items="@GetCategoryFilterItems()" />
-                    }
-                    else if (sortColumn == EquipmentSortColumn.Status)
-                    {
-                        <PopupMenu TriggerContent="@FunnelIcon"
-                                   TriggerClass="@GetFilterButtonClass(Status is not null)"
-                                   TriggerLabel="@GetFilterLabel("Filtrovat podle stavu", Status is not null)"
-                                   MenuLabel="Filtr stavu"
-                                   Items="@GetStatusFilterItems()" />
+                                   TriggerClass="@GetFilterButtonClass(filter.IsActive)"
+                                   TriggerLabel="@GetFilterLabel(filter.Label, filter.IsActive)"
+                                   MenuLabel="@filter.MenuLabel"
+                                   Items="@filter.Items" />
                     }
                 </th>
             }
@@ -78,6 +71,8 @@
         (EquipmentSortColumn.Status, "Stav", "col-status"),
         (EquipmentSortColumn.AssignedTo, "Přiděleno", "col-assigned-to")
     ];
+
+    private sealed record ColumnFilter(bool IsActive, string Label, string MenuLabel, IReadOnlyList<PopupMenuItem> Items);
 
     private static readonly RenderFragment DotsIcon = @<span aria-hidden="true">⋯</span>;
 
@@ -194,39 +189,45 @@
         return activeActions;
     }
 
-    private List<PopupMenuItem> GetCategoryFilterItems()
+    // Category and status have a filter in their column header; the other columns have none.
+    private ColumnFilter? GetColumnFilter(EquipmentSortColumn column)
     {
-        var items = new List<PopupMenuItem>
+        var filter = column switch
         {
-            new() { Text = "Vše", IsChecked = CategoryId is null, OnSelect = () => OnCategoryChanged.InvokeAsync(null) }
+            EquipmentSortColumn.Category => new ColumnFilter(
+                CategoryId is not null,
+                "Filtrovat podle kategorie",
+                "Filtr kategorie",
+                BuildFilterItems(Categories.Select(category => (category.Id, category.Name)), CategoryId, OnCategoryChanged)),
+            EquipmentSortColumn.Status => new ColumnFilter(
+                Status is not null,
+                "Filtrovat podle stavu",
+                "Filtr stavu",
+                BuildFilterItems(
+                    Enum.GetValues<EquipmentStatus>().Select(status => (status, EnumDisplayHelper.GetStatusLabel(status))),
+                    Status,
+                    OnStatusChanged)),
+            _ => null
         };
-        foreach (var category in Categories)
-        {
-            var categoryId = category.Id;
-            items.Add(new()
-            {
-                Text = category.Name,
-                IsChecked = CategoryId == categoryId,
-                OnSelect = () => OnCategoryChanged.InvokeAsync(categoryId)
-            });
-        }
-
-        return items;
+        return filter;
     }
 
-    private List<PopupMenuItem> GetStatusFilterItems()
+    // „Vše“ followed by one item per option; the selected option is ticked.
+    private static List<PopupMenuItem> BuildFilterItems<T>(
+        IEnumerable<(T Value, string Text)> options, T? selected, EventCallback<T?> onChanged)
+        where T : struct
     {
         var items = new List<PopupMenuItem>
         {
-            new() { Text = "Vše", IsChecked = Status is null, OnSelect = () => OnStatusChanged.InvokeAsync(null) }
+            new() { Text = "Vše", IsChecked = selected is null, OnSelect = () => onChanged.InvokeAsync(null) }
         };
-        foreach (var status in Enum.GetValues<EquipmentStatus>())
+        foreach (var (value, text) in options)
         {
             items.Add(new()
             {
-                Text = EnumDisplayHelper.GetStatusLabel(status),
-                IsChecked = Status == status,
-                OnSelect = () => OnStatusChanged.InvokeAsync(status)
+                Text = text,
+                IsChecked = EqualityComparer<T?>.Default.Equals(selected, value),
+                OnSelect = () => onChanged.InvokeAsync(value)
             });
         }
 

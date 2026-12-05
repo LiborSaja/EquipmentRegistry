@@ -21,7 +21,7 @@ public class EquipmentApiClient(HttpClient httpClient)
     public async Task<ApiResult<PagedResult<EquipmentListItemDto>>> GetListAsync(
         EquipmentQuery query, CancellationToken ct = default)
     {
-        var url = $"{BaseUrl}?{BuildQueryString(query, includePaging: true)}";
+        var url = $"{BaseUrl}?{query.ToQueryString()}";
         var result = await ApiRequest.SendAsync<PagedResult<EquipmentListItemDto>>(
             () => httpClient.GetAsync(url, ct), ct);
         return result;
@@ -117,48 +117,7 @@ public class EquipmentApiClient(HttpClient httpClient)
     /// <returns>The URL relative to the application base address.</returns>
     public string GetExportUrl(EquipmentQuery query)
     {
-        var url = $"{BaseUrl}/export?{BuildQueryString(query, includePaging: false)}";
+        var url = $"{BaseUrl}/export?{query.ToFilterQueryString()}";
         return url;
-    }
-
-    // Only the filters that are set are sent; the server uses its defaults for the rest.
-    private static string BuildQueryString(EquipmentQuery query, bool includePaging)
-    {
-        var parameters = new List<string>();
-        if (includePaging)
-        {
-            parameters.Add($"page={query.Page}");
-            parameters.Add($"pageSize={query.PageSize}");
-        }
-
-        if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            parameters.Add($"search={Uri.EscapeDataString(query.Search.Trim())}");
-        }
-
-        if (query.CategoryId.HasValue)
-        {
-            parameters.Add($"categoryId={query.CategoryId.Value}");
-        }
-
-        if (query.Status.HasValue)
-        {
-            parameters.Add($"status={query.Status.Value}");
-        }
-
-        if (query.IncludeDeleted)
-        {
-            parameters.Add("includeDeleted=true");
-        }
-
-        if (query.SortBy.HasValue)
-        {
-            parameters.Add($"sortBy={query.SortBy.Value}");
-        }
-
-        parameters.Add($"sortDir={query.SortDir}");
-
-        var queryString = string.Join("&", parameters);
-        return queryString;
     }
 }
