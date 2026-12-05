@@ -2,6 +2,7 @@ using EquipmentRegistry.Common.Constants;
 using EquipmentRegistry.Common.Dto;
 using EquipmentRegistry.Common.Enums;
 using EquipmentRegistry.Common.Results;
+using EquipmentRegistry.DataAccess.Entities;
 
 namespace EquipmentRegistry.UnitTests.Business;
 
@@ -99,6 +100,61 @@ public class EquipmentManagerTests
         var result = await context.EquipmentManager.GetByIdAsync(Guid.NewGuid(), CancellationToken.None);
 
         AssertError(result, ErrorType.NotFound, ErrorMessages.EquipmentNotFound);
+    }
+
+    [Fact]
+    public async Task GetNextInventoryNumberAsync_BaseData_ReturnsHighestNumberIncludingCancelledPlusOne()
+    {
+        using var context = await BusinessTestContext.CreateAsync();
+
+        var result = await context.EquipmentManager.GetNextInventoryNumberAsync(CancellationToken.None);
+
+        // INV-0900 is the highest number in the base data set and belongs to a cancelled record.
+        Assert.Equal("INV-0901", result.InventoryNumber);
+    }
+
+    [Fact]
+    public async Task GetNextInventoryNumberAsync_NoRecords_ReturnsFirstNumber()
+    {
+        using var context = await BusinessTestContext.CreateEmptyAsync();
+
+        var result = await context.EquipmentManager.GetNextInventoryNumberAsync(CancellationToken.None);
+
+        Assert.Equal("INV-0001", result.InventoryNumber);
+    }
+
+    [Fact]
+    public async Task GetNextInventoryNumberAsync_HighestNumberUsed_ReturnsNull()
+    {
+        using var context = await BusinessTestContext.CreateAsync();
+        await context.EquipmentManager.CreateAsync(CreateValidRequest("INV-9999"), CancellationToken.None);
+
+        var result = await context.EquipmentManager.GetNextInventoryNumberAsync(CancellationToken.None);
+
+        Assert.Null(result.InventoryNumber);
+    }
+
+    [Theory]
+    [InlineData("INV-99999")]
+    [InlineData("inv-5000")]
+    [InlineData("")]
+    public async Task GetNextInventoryNumberAsync_RecordWithInvalidNumber_SkipsIt(string invalidNumber)
+    {
+        using var context = await BusinessTestContext.CreateAsync();
+        var invalidRecord = new Equipment
+        {
+            InventoryNumber = invalidNumber,
+            Name = "Monitor Dell P2425",
+            CategoryId = BusinessTestContext.MonitorCategoryId,
+            Status = EquipmentStatus.InStock,
+            PurchaseDate = new DateOnly(2026, 11, 20),
+            PurchasePrice = 5490.5m
+        };
+        await context.EquipmentRepository.AddAsync(invalidRecord, CancellationToken.None);
+
+        var result = await context.EquipmentManager.GetNextInventoryNumberAsync(CancellationToken.None);
+
+        Assert.Equal("INV-0901", result.InventoryNumber);
     }
 
     [Fact]

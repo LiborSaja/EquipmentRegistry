@@ -6,6 +6,7 @@ using EquipmentRegistry.Business.Validation;
 using EquipmentRegistry.Common.Constants;
 using EquipmentRegistry.Common.Dto;
 using EquipmentRegistry.Common.Enums;
+using EquipmentRegistry.Common.Helpers;
 using EquipmentRegistry.Common.Results;
 using EquipmentRegistry.DataAccess.Entities;
 using EquipmentRegistry.DataAccess.Interfaces;
@@ -47,11 +48,10 @@ public class EquipmentManager(
         List<EquipmentListItemDto> pageItems = [];
         if (skip < matching.Count)
         {
-            pageItems = matching
+            pageItems = [.. matching
                 .Skip((int)skip)
                 .Take(pageSize)
-                .Select(item => EquipmentMapper.ToListItemDto(item, categoryNames.GetValueOrDefault(item.CategoryId, string.Empty)))
-                .ToList();
+                .Select(item => EquipmentMapper.ToListItemDto(item, categoryNames.GetValueOrDefault(item.CategoryId, string.Empty)))];
         }
 
         var result = new PagedResult<EquipmentListItemDto>
@@ -74,6 +74,32 @@ public class EquipmentManager(
         }
 
         var result = OperationResult<EquipmentDetailDto>.Success(EquipmentMapper.ToDetailDto(equipment));
+        return result;
+    }
+
+    /// <inheritdoc />
+    public async Task<NextInventoryNumberDto> GetNextInventoryNumberAsync(CancellationToken ct)
+    {
+        var items = await equipmentRepository.GetAllAsync(ct);
+
+        var highestNumber = 0;
+        foreach (var item in items)
+        {
+            if (InventoryNumberHelper.TryParseNumber(item.InventoryNumber, out var number) && number > highestNumber)
+            {
+                highestNumber = number;
+            }
+        }
+
+        // Gaps below the highest number are not searched: the suggestion stays predictable
+        // (always after the newest record) and when the numbers run out the user enters one manually.
+        string? nextInventoryNumber = null;
+        if (highestNumber < EquipmentLimits.MaxInventoryNumber)
+        {
+            nextInventoryNumber = InventoryNumberHelper.Format(highestNumber + 1);
+        }
+
+        var result = new NextInventoryNumberDto { InventoryNumber = nextInventoryNumber };
         return result;
     }
 

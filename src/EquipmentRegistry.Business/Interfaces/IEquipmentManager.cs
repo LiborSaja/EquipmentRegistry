@@ -4,7 +4,8 @@ using EquipmentRegistry.Common.Results;
 namespace EquipmentRegistry.Business.Interfaces;
 
 /// <summary>
-/// Business operations with equipment records: list, detail, create, update, soft delete and restore.
+/// Business operations with equipment records: list, detail, suggestion of the next inventory number,
+/// create, update, soft delete and restore.
 /// </summary>
 public interface IEquipmentManager
 {
@@ -26,6 +27,16 @@ public interface IEquipmentManager
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The record, or a NotFound error.</returns>
     Task<OperationResult<EquipmentDetailDto>> GetByIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Suggests the inventory number for a new record: the highest existing number among all records,
+    /// including the cancelled ones, plus one. Records with an invalid inventory number are skipped.
+    /// The suggestion is only a hint; uniqueness is still checked when the record is created.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The suggested number (INV-0001 when there are no records), or a null number when
+    /// INV-9999 is already used. It cannot fail, so it is returned directly.</returns>
+    Task<NextInventoryNumberDto> GetNextInventoryNumberAsync(CancellationToken ct);
 
     /// <summary>
     /// Creates a new record.

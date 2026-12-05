@@ -12,6 +12,11 @@ public static class EquipmentLimits
     public const string InventoryNumberPattern = "^INV-[0-9]{4}$";
 
     /// <summary>
+    /// The highest number an inventory number can have (four digits).
+    /// </summary>
+    public const int MaxInventoryNumber = 9999;
+
+    /// <summary>
     /// Maximum length of the equipment name.
     /// </summary>
     public const int NameMaxLength = 100;

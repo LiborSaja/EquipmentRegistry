@@ -61,7 +61,18 @@ internal sealed class BusinessTestContext : IDisposable
 
     public static async Task<BusinessTestContext> CreateAsync()
     {
-        var directory = TestDataDirectory.CreateWithBaseData();
+        var context = await CreateAsync(TestDataDirectory.CreateWithBaseData());
+        return context;
+    }
+
+    public static async Task<BusinessTestContext> CreateEmptyAsync()
+    {
+        var context = await CreateAsync(TestDataDirectory.CreateEmpty());
+        return context;
+    }
+
+    private static async Task<BusinessTestContext> CreateAsync(TestDataDirectory directory)
+    {
         var equipmentRepository = await directory.CreateLoadedEquipmentRepositoryAsync();
         var categoryRepository = directory.CreateCategoryRepository();
         await categoryRepository.LoadAsync(CancellationToken.None);

@@ -5,7 +5,8 @@ using EquipmentRegistry.Common.Dto;
 namespace EquipmentRegistry.Client.Services;
 
 /// <summary>
-/// Calls the equipment API: list, detail, create, update, cancel (soft delete), restore and the CSV export URL.
+/// Calls the equipment API: list, detail, next inventory number, create, update, cancel (soft delete),
+/// restore and the CSV export URL.
 /// </summary>
 public class EquipmentApiClient(HttpClient httpClient)
 {
@@ -36,6 +37,18 @@ public class EquipmentApiClient(HttpClient httpClient)
     {
         var result = await ApiRequest.SendAsync<EquipmentDetailDto>(
             () => httpClient.GetAsync($"{BaseUrl}/{id}", ct), ct);
+        return result;
+    }
+
+    /// <summary>
+    /// Loads the suggested inventory number for a new record.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The suggestion (its number is null when no number is left), or the error.</returns>
+    public async Task<ApiResult<NextInventoryNumberDto>> GetNextInventoryNumberAsync(CancellationToken ct = default)
+    {
+        var result = await ApiRequest.SendAsync<NextInventoryNumberDto>(
+            () => httpClient.GetAsync($"{BaseUrl}/next-inventory-number", ct), ct);
         return result;
     }
 

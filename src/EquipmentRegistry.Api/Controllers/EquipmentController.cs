@@ -7,7 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace EquipmentRegistry.Api.Controllers;
 
 /// <summary>
-/// REST API of equipment records: list, detail, create, update, soft delete, restore and CSV export.
+/// REST API of equipment records: list, detail, next inventory number, create, update, soft delete,
+/// restore and CSV export.
 /// </summary>
 [ApiController]
 [Route("api/equipment")]
@@ -24,6 +25,17 @@ public class EquipmentController(IEquipmentManager equipmentManager, IEquipmentE
     {
         var page = await equipmentManager.GetListAsync(query, ct);
         return Ok(page);
+    }
+
+    /// <summary>
+    /// Suggests the inventory number for a new record (the highest existing number plus one).
+    /// </summary>
+    /// <returns><c>{ "inventoryNumber": "INV-0041" }</c>; the number is null when INV-9999 is already used.</returns>
+    [HttpGet("next-inventory-number")]
+    public async Task<IActionResult> GetNextInventoryNumber(CancellationToken ct)
+    {
+        var nextNumber = await equipmentManager.GetNextInventoryNumberAsync(ct);
+        return Ok(nextNumber);
     }
 
     /// <summary>
