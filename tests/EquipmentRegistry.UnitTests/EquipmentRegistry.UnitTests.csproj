@@ -24,7 +24,7 @@
 
   <ItemGroup>
     <!-- The base data set; tests copy it into a temp directory and never change the original. -->
-    <None Include="..\..\src\EquipmentRegistry.Api\data\*.json" LinkBase="BaseData" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\TestData\zakladni-sada\*.json" LinkBase="BaseData" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

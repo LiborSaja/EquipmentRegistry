@@ -8,7 +8,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace EquipmentRegistry.UnitTests.DataAccess;
 
 // Temporary data directory for one test, optionally filled with a copy of the base data set
-// (copied to the test output from src/EquipmentRegistry.Api/data). Deleted on dispose.
+// (copied to the test output from tests/TestData/zakladni-sada). Deleted on dispose.
 internal sealed class TestDataDirectory : IDisposable
 {
     public static readonly DateTimeOffset Now = new(2026, 12, 4, 10, 0, 0, TimeSpan.Zero);
