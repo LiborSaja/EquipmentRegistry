@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using EquipmentRegistry.Common.Dto;
 using EquipmentRegistry.Common.Helpers;
 using EquipmentRegistry.DataAccess.Entities;
@@ -15,11 +16,11 @@ namespace EquipmentRegistry.DataAccess.Repositories;
 /// the whole file. Registered as a singleton, so the data and the lock are shared by all requests.
 /// </summary>
 /// <remarks>
-/// Every access to the list goes through one <see cref="SemaphoreSlim"/>, so checks and the write that
-/// follows them can never interleave with another request. A write builds a new list and the in-memory
-/// list is replaced only after the file was saved, so a failed write leaves the memory unchanged.
-/// Because a published list is never modified and records are immutable, readers can keep using
-/// the list they got after the lock is released.
+/// Every write goes through one <see cref="SemaphoreSlim"/>, so checks and the write that follows them can
+/// never interleave with another write. A write builds a new immutable list and the in-memory list is
+/// replaced only after the file was saved, so a failed write leaves the memory unchanged. Reads need no lock:
+/// the list and the records are immutable, so a reader always sees either the complete old list or the
+/// complete new one, and can keep using it while a write is running.
 /// </remarks>
 public class JsonEquipmentRepository(
     JsonFileStore fileStore,
@@ -33,7 +34,8 @@ public class JsonEquipmentRepository(
     private readonly string _filePath = Path.Combine(options.Value.DataDirectory, FileName);
 
     // Null until LoadAsync runs; see GetLoadedItems for why it does not start as an empty list.
-    private List<Equipment>? _items;
+    // Volatile, because readers read it without the lock and must see the list published by the last write.
+    private volatile ImmutableList<Equipment>? _items;
 
     /// <summary>
     /// Loads the records from the file into memory. Called once at application startup.
@@ -50,7 +52,7 @@ public class JsonEquipmentRepository(
             if (File.Exists(_filePath))
             {
                 var items = await fileStore.ReadAsync<List<Equipment>>(_filePath, ct);
-                _items = items ?? [];
+                _items = items is null ? [] : [.. items];
                 logger.LogInformation("Loaded {Count} equipment records from {FilePath}.", _items.Count, _filePath);
             }
             else
@@ -86,31 +88,23 @@ public class JsonEquipmentRepository(
     }
 
     /// <inheritdoc />
-    public async Task<string?> GetHighestInventoryNumberAsync(CancellationToken ct)
+    public Task<string?> GetHighestInventoryNumberAsync(CancellationToken ct)
     {
-        var items = await GetItemsAsync(ct);
-
         // The format has a fixed length, so the ordinal maximum is the highest number.
-        var highest = items
+        var highest = GetLoadedItems()
             .Select(item => item.InventoryNumber)
             .Where(InventoryNumberHelper.IsValidFormat)
             .Max(StringComparer.Ordinal);
-        return highest;
+        var result = Task.FromResult(highest);
+        return result;
     }
 
     /// <inheritdoc />
-    public async Task<Equipment?> GetByIdAsync(Guid id, CancellationToken ct)
+    public Task<Equipment?> GetByIdAsync(Guid id, CancellationToken ct)
     {
-        await _lock.WaitAsync(ct);
-        try
-        {
-            var equipment = GetLoadedItems().Find(item => item.Id == id);
-            return equipment;
-        }
-        finally
-        {
-            _lock.Release();
-        }
+        var equipment = GetLoadedItems().Find(item => item.Id == id);
+        var result = Task.FromResult(equipment);
+        return result;
     }
 
     /// <inheritdoc />
@@ -130,7 +124,7 @@ public class JsonEquipmentRepository(
             }
 
             var stored = equipment with { Id = Guid.NewGuid(), Version = 1 };
-            var newItems = new List<Equipment>(items) { stored };
+            var newItems = items.Add(stored);
 
             await SaveAsync(newItems, ct);
 
@@ -174,8 +168,7 @@ public class JsonEquipmentRepository(
             }
 
             var stored = equipment with { Version = expectedVersion + 1 };
-            var newItems = new List<Equipment>(items);
-            newItems[index] = stored;
+            var newItems = items.SetItem(index, stored);
 
             await SaveAsync(newItems, ct);
 
@@ -190,7 +183,7 @@ public class JsonEquipmentRepository(
 
     private async Task<IReadOnlyList<EquipmentRow>> FindMatchingAsync(EquipmentQuery query, CancellationToken ct)
     {
-        var items = await GetItemsAsync(ct);
+        var items = GetLoadedItems();
         var categories = await categoryRepository.GetAllAsync(ct);
         var categoryNames = categories.ToDictionary(category => category.Id, category => category.Name);
 
@@ -199,23 +192,9 @@ public class JsonEquipmentRepository(
         return matching;
     }
 
-    private async Task<IReadOnlyList<Equipment>> GetItemsAsync(CancellationToken ct)
-    {
-        await _lock.WaitAsync(ct);
-        try
-        {
-            var items = GetLoadedItems().AsReadOnly();
-            return items;
-        }
-        finally
-        {
-            _lock.Release();
-        }
-    }
-
     // Must be called under the lock. If the write throws, _items keeps the previous state,
     // which still matches the file on disk.
-    private async Task SaveAsync(List<Equipment> newItems, CancellationToken ct)
+    private async Task SaveAsync(ImmutableList<Equipment> newItems, CancellationToken ct)
     {
         await fileStore.WriteAsync(_filePath, newItems, ct);
         _items = newItems;
@@ -223,13 +202,14 @@ public class JsonEquipmentRepository(
 
     // Failing loudly is safer than starting with an empty list: the first write would then
     // overwrite the file with only the new record and all existing data would be lost.
-    private List<Equipment> GetLoadedItems()
+    private ImmutableList<Equipment> GetLoadedItems()
     {
-        if (_items is null)
+        var items = _items;
+        if (items is null)
         {
             throw new InvalidOperationException("Equipment data have not been loaded; call LoadAsync at startup.");
         }
 
-        return _items;
+        return items;
     }
 }
