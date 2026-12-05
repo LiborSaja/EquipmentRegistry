@@ -15,7 +15,7 @@ namespace EquipmentRegistry.Client.Components;
 /// Checks the form with the shared field rules, shows the server's field errors at the same fields
 /// and offers to reload the record after a version conflict.
 /// </summary>
-public partial class EquipmentModal(EquipmentApiClient equipmentApi)
+public partial class EquipmentModal(EquipmentApiClient equipmentApi) : IDisposable
 {
     // Client and server errors are keyed by the camelCase API field name; this maps them to the form
     // properties, so both appear at the same input. Errors of other fields (e.g. version) go to the alert.
@@ -34,21 +34,41 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
     };
 
     private readonly List<string> _errorDetails = [];
-    private bool _isVisible;
-    private bool _isLoading;
-    private bool _isSaving;
-    private bool _isCloseConfirmVisible;
-    private bool _shouldFocusFirstField;
+    private ModalPhase _phase = ModalPhase.Closed;
+    private ModalMode _mode;
     private Guid? _recordId;
     private EquipmentDetailDto? _record;
     private EquipmentFormModel _model = EquipmentFormModel.CreateEmpty(null);
     private EditContext? _editContext;
     private ValidationMessageStore? _messageStore;
     private InputText? _inventoryNumberInput;
-    private string? _loadErrorMessage;
     private string? _errorMessage;
-    private bool _canReload;
-    private bool _isRecordMissing;
+    private HttpStatusCode? _saveErrorStatus;
+    private bool _isCloseConfirmVisible;
+    private bool _shouldFocusFirstField;
+    private CancellationTokenSource? _openCancellation;
+
+    /// <summary>
+    /// What the popup shows: a new record, an editable record or a cancelled (read-only) record.
+    /// </summary>
+    private enum ModalMode
+    {
+        Create,
+        Edit,
+        ReadOnly
+    }
+
+    /// <summary>
+    /// Where the popup is in its lifecycle; exactly one phase applies at a time.
+    /// </summary>
+    private enum ModalPhase
+    {
+        Closed,
+        Loading,
+        LoadFailed,
+        Ready,
+        Saving
+    }
 
     /// <summary>
     /// Categories offered in the category select.
@@ -66,8 +86,46 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
     {
         get
         {
-            var isReadOnly = _record is not null && _record.IsDeleted;
+            var isReadOnly = _mode == ModalMode.ReadOnly;
             return isReadOnly;
+        }
+    }
+
+    private bool IsSaving
+    {
+        get
+        {
+            var isSaving = _phase == ModalPhase.Saving;
+            return isSaving;
+        }
+    }
+
+    // The record was deleted by someone else, so it can no longer be saved.
+    private bool IsRecordMissing
+    {
+        get
+        {
+            var isRecordMissing = _saveErrorStatus == HttpStatusCode.NotFound;
+            return isRecordMissing;
+        }
+    }
+
+    // After a version conflict the user can load the current data of the record.
+    private bool CanReload
+    {
+        get
+        {
+            var canReload = _saveErrorStatus == HttpStatusCode.Conflict && _mode == ModalMode.Edit;
+            return canReload;
+        }
+    }
+
+    private bool IsFormDisabled
+    {
+        get
+        {
+            var isFormDisabled = IsReadOnly || IsRecordMissing || IsSaving;
+            return isFormDisabled;
         }
     }
 
@@ -77,25 +135,19 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
     /// <returns>A task completed when the form is shown.</returns>
     public async Task ShowCreateAsync()
     {
-        ResetState();
-        _recordId = null;
-        _isVisible = true;
-        _isLoading = true;
-        StateHasChanged();
+        var openToken = Open(ModalMode.Create, recordId: null);
 
         // The suggestion is only a convenience: when it cannot be loaded (or no number is left),
         // the field stays empty and the user types the number.
         var result = await equipmentApi.GetNextInventoryNumberAsync();
-
-        // The user may have closed the popup (and opened a record) while the suggestion was loading.
-        if (!_isVisible || _recordId is not null)
+        if (openToken.IsCancellationRequested)
         {
             return;
         }
 
-        _isLoading = false;
         var suggestedNumber = result.IsSuccess ? result.Value.InventoryNumber : null;
         SetModel(EquipmentFormModel.CreateEmpty(suggestedNumber));
+        _phase = ModalPhase.Ready;
         StateHasChanged();
     }
 
@@ -107,10 +159,34 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
     /// <returns>A task completed when the record is loaded.</returns>
     public async Task ShowEditAsync(Guid id)
     {
-        ResetState();
-        _recordId = id;
-        _isVisible = true;
-        await LoadRecordAsync(id);
+        var openToken = Open(ModalMode.Edit, id);
+
+        var result = await equipmentApi.GetByIdAsync(id);
+        if (openToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (result.IsSuccess)
+        {
+            _record = result.Value;
+            _mode = result.Value.IsDeleted ? ModalMode.ReadOnly : ModalMode.Edit;
+            SetModel(EquipmentFormModel.FromDetail(result.Value));
+            _phase = ModalPhase.Ready;
+        }
+        else
+        {
+            _errorMessage = result.ErrorMessage;
+            _phase = ModalPhase.LoadFailed;
+        }
+
+        StateHasChanged();
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        CancelOpening();
     }
 
     /// <inheritdoc />
@@ -125,20 +201,12 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
 
     private string GetTitle()
     {
-        string title;
-        if (_recordId is null)
+        var title = _mode switch
         {
-            title = "Nový záznam";
-        }
-        else if (IsReadOnly)
-        {
-            title = "Zrušený záznam";
-        }
-        else
-        {
-            title = "Upravit záznam";
-        }
-
+            ModalMode.Create => "Nový záznam",
+            ModalMode.ReadOnly => "Zrušený záznam",
+            _ => "Upravit záznam"
+        };
         return title;
     }
 
@@ -156,45 +224,42 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
         return text;
     }
 
-    private async Task LoadRecordAsync(Guid id)
+    // Starts showing the popup from scratch. The returned token is cancelled when the popup is closed or opened
+    // again, so a response that arrives later (e.g. for a previously opened record) is ignored.
+    private CancellationToken Open(ModalMode mode, Guid? recordId)
     {
-        _isLoading = true;
+        CancelOpening();
+        _openCancellation = new CancellationTokenSource();
+
+        _mode = mode;
+        _recordId = recordId;
+        _record = null;
+        _editContext = null;
+        _messageStore = null;
+        _isCloseConfirmVisible = false;
+        ClearErrors();
+        _phase = ModalPhase.Loading;
         StateHasChanged();
 
-        var result = await equipmentApi.GetByIdAsync(id);
+        var openToken = _openCancellation.Token;
+        return openToken;
+    }
 
-        // The user may have closed the popup (and opened another record) while the record was loading.
-        if (!_isVisible || _recordId != id)
-        {
-            return;
-        }
-
-        _isLoading = false;
-        if (result.IsSuccess)
-        {
-            _record = result.Value;
-            SetModel(EquipmentFormModel.FromDetail(result.Value));
-        }
-        else
-        {
-            _loadErrorMessage = result.ErrorMessage;
-        }
-
-        StateHasChanged();
+    private void CancelOpening()
+    {
+        _openCancellation?.Cancel();
+        _openCancellation?.Dispose();
+        _openCancellation = null;
     }
 
     // Reloading after a version conflict replaces the user's changes with the current data, so the form
     // starts again without unsaved changes.
     private async Task ReloadAsync()
     {
-        if (_recordId is null)
+        if (_recordId is Guid id)
         {
-            return;
+            await ShowEditAsync(id);
         }
-
-        var id = _recordId.Value;
-        ResetState();
-        await LoadRecordAsync(id);
     }
 
     private void SetModel(EquipmentFormModel model)
@@ -207,25 +272,12 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
         _shouldFocusFirstField = !IsReadOnly;
     }
 
-    private void ResetState()
-    {
-        _isLoading = false;
-        _isSaving = false;
-        _isCloseConfirmVisible = false;
-        _record = null;
-        _editContext = null;
-        _messageStore = null;
-        _loadErrorMessage = null;
-        ClearErrors();
-    }
-
     private void ClearErrors()
     {
         _messageStore?.Clear();
         _errorMessage = null;
         _errorDetails.Clear();
-        _canReload = false;
-        _isRecordMissing = false;
+        _saveErrorStatus = null;
     }
 
     // Runs on submit before OnValidSubmit: the form is sent only when no field has an error.
@@ -281,31 +333,30 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
 
     private async Task SaveAsync()
     {
-        _isSaving = true;
+        _phase = ModalPhase.Saving;
 
         var request = _model.ToRequest();
-        var result = _recordId is null
-            ? await equipmentApi.CreateAsync(request)
-            : await equipmentApi.UpdateAsync(_recordId.Value, request);
+        var result = _recordId is Guid id
+            ? await equipmentApi.UpdateAsync(id, request)
+            : await equipmentApi.CreateAsync(request);
 
-        _isSaving = false;
         if (result.IsSuccess)
         {
             // The popup closes right away, not only after the parent has reloaded the list.
-            _isVisible = false;
+            Close();
             StateHasChanged();
             await OnSaved.InvokeAsync();
             return;
         }
 
+        _phase = ModalPhase.Ready;
         ShowSaveError(result);
     }
 
     private void ShowSaveError(ApiResult<EquipmentDetailDto> result)
     {
         _errorMessage = result.ErrorMessage;
-        _canReload = result.StatusCode == HttpStatusCode.Conflict && _recordId is not null;
-        _isRecordMissing = result.StatusCode == HttpStatusCode.NotFound;
+        _saveErrorStatus = result.StatusCode;
 
         AddErrors(result.FieldErrors);
         _editContext?.NotifyValidationStateChanged();
@@ -314,7 +365,7 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
     private void RequestClose()
     {
         // A missing record cannot be saved any more, so there is nothing to confirm.
-        var hasUnsavedChanges = _editContext is not null && !IsReadOnly && !_isRecordMissing && _model.IsDirty();
+        var hasUnsavedChanges = _phase == ModalPhase.Ready && !IsReadOnly && !IsRecordMissing && _model.IsDirty();
         if (hasUnsavedChanges)
         {
             _isCloseConfirmVisible = true;
@@ -331,7 +382,8 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
 
     private void Close()
     {
-        _isVisible = false;
+        CancelOpening();
+        _phase = ModalPhase.Closed;
         _isCloseConfirmVisible = false;
     }
 }

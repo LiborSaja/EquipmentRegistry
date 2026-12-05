@@ -1,5 +1,5 @@
 @* Rendered by Blazor (no Bootstrap JavaScript): the modal is in the markup only while it is open. *@
-@if (_isVisible)
+@if (_phase != ModalPhase.Closed)
 {
     <div class="modal-backdrop show"></div>
     <div class="modal show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="equipment-modal-title">
@@ -8,20 +8,20 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h2 id="equipment-modal-title" class="modal-title fs-5">@GetTitle()</h2>
-                    <button type="button" class="btn-close" aria-label="Zavřít" disabled="@_isSaving"
+                    <button type="button" class="btn-close" aria-label="Zavřít" disabled="@IsSaving"
                             @onclick="RequestClose"></button>
                 </div>
 
-                @if (_isLoading)
+                @if (_phase == ModalPhase.Loading)
                 {
                     <div class="modal-body">
                         <StateMessage Kind="StateMessageKind.Loading" />
                     </div>
                 }
-                else if (_editContext is null)
+                else if (_phase == ModalPhase.LoadFailed)
                 {
                     <div class="modal-body">
-                        <div class="alert alert-danger mb-0" role="alert">@_loadErrorMessage</div>
+                        <div class="alert alert-danger mb-0" role="alert">@_errorMessage</div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-outline-secondary" @onclick="Close">Zavřít</button>
@@ -34,7 +34,7 @@
                         <div class="modal-body">
                             @if (_errorMessage is not null)
                             {
-                                <div class="alert @(_canReload ? "alert-warning" : "alert-danger")" role="alert">
+                                <div class="alert @(CanReload ? "alert-warning" : "alert-danger")" role="alert">
                                     <p class="mb-0">@_errorMessage</p>
                                     @if (_errorDetails.Count > 0)
                                     {
@@ -45,7 +45,7 @@
                                             }
                                         </ul>
                                     }
-                                    @if (_canReload)
+                                    @if (CanReload)
                                     {
                                         <button type="button" class="btn btn-warning btn-sm mt-2" @onclick="ReloadAsync">
                                             Načíst znovu
@@ -63,7 +63,7 @@
                             }
 
                             @* Two columns keep the whole form on a Full HD screen, including both assignment fields. *@
-                            <fieldset disabled="@(IsReadOnly || _isRecordMissing || _isSaving)">
+                            <fieldset disabled="@IsFormDisabled">
                                 <div class="row g-2">
                                     <div class="col-md-6">
                                         <label for="equipment-inventory-number" class="form-label">Inventární číslo</label>
@@ -170,18 +170,18 @@
                         </div>
 
                         <div class="modal-footer">
-                            @if (IsReadOnly || _isRecordMissing)
+                            @if (IsReadOnly || IsRecordMissing)
                             {
                                 <button type="button" class="btn btn-outline-secondary" @onclick="Close">Zavřít</button>
                             }
                             else
                             {
-                                <button type="button" class="btn btn-outline-secondary" disabled="@_isSaving"
+                                <button type="button" class="btn btn-outline-secondary" disabled="@IsSaving"
                                         @onclick="RequestClose">
                                     Storno
                                 </button>
-                                <button type="submit" class="btn btn-primary" disabled="@_isSaving">
-                                    @if (_isSaving)
+                                <button type="submit" class="btn btn-primary" disabled="@IsSaving">
+                                    @if (IsSaving)
                                     {
                                         <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
                                     }
