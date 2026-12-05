@@ -254,7 +254,7 @@ public class MainScenarioTests(AppFixture fixture) : IClassFixture<AppFixture>
         await Expect(page.GetByRole(AriaRole.Group, new() { Name = "Aktivní filtry" }))
             .ToContainTextAsync($"Hledání: „{InventoryNumber}“");
         await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Export CSV" })).ToHaveAttributeAsync(
-            "href", $"api/equipment/export?search={InventoryNumber}&sortBy=InventoryNumber&sortDir=Ascending");
+            "href", $"api/equipment/export?search={InventoryNumber}&sortDir=Ascending");
     }
 
     // A click on the row opens the record.

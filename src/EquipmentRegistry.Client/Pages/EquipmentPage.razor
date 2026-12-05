@@ -62,7 +62,7 @@ else
     <div class="@(_isLoading ? "opacity-50" : null)" aria-busy="@(_isLoading ? "true" : "false")">
         <EquipmentTable Items="@_result.Items"
                         Categories="@_categories"
-                        SortBy="@_sortColumn"
+                        SortBy="@_query.SortBy"
                         SortDir="@_query.SortDir"
                         CategoryId="@_query.CategoryId"
                         Status="@_query.Status"

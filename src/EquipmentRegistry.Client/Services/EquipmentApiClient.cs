@@ -151,7 +151,11 @@ public class EquipmentApiClient(HttpClient httpClient)
             parameters.Add("includeDeleted=true");
         }
 
-        parameters.Add($"sortBy={query.SortBy}");
+        if (query.SortBy.HasValue)
+        {
+            parameters.Add($"sortBy={query.SortBy.Value}");
+        }
+
         parameters.Add($"sortDir={query.SortDir}");
 
         var queryString = string.Join("&", parameters);

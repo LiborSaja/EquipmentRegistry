@@ -40,9 +40,9 @@ public class EquipmentQuery
     public bool IncludeDeleted { get; set; }
 
     /// <summary>
-    /// Column to sort by.
+    /// Column to sort by; null for the default order by inventory number.
     /// </summary>
-    public EquipmentSortColumn SortBy { get; set; } = EquipmentSortColumn.InventoryNumber;
+    public EquipmentSortColumn? SortBy { get; set; }
 
     /// <summary>
     /// Sort direction (query string parameter <c>sortDir</c>).

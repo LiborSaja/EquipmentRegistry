@@ -64,7 +64,7 @@ public static class EquipmentQueryBuilder
 
     private static IOrderedEnumerable<EquipmentRow> Sort(
         IEnumerable<EquipmentRow> rows,
-        EquipmentSortColumn sortBy,
+        EquipmentSortColumn? sortBy,
         SortDirection direction)
     {
         var sorted = sortBy switch
@@ -74,7 +74,8 @@ public static class EquipmentQueryBuilder
             // The enum is declared in its logical order, so its numeric value sorts correctly.
             EquipmentSortColumn.Status => OrderBy(rows, row => row.Equipment.Status, Comparer<EquipmentStatus>.Default, direction),
             EquipmentSortColumn.AssignedTo => OrderByAssignedTo(rows, direction),
-            // Inventory numbers have a fixed format, so a plain ordinal comparison orders them correctly.
+            // The default order (also for no column chosen). Inventory numbers have a fixed format,
+            // so a plain ordinal comparison orders them correctly.
             _ => OrderBy(rows, row => row.Equipment.InventoryNumber, StringComparer.Ordinal, direction)
         };
         return sorted;

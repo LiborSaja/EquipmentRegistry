@@ -31,9 +31,6 @@ public partial class EquipmentPage(EquipmentApiClient equipmentApi, CategoryApiC
     private string? _infoMessage;
     private bool _isActionRunning;
 
-    // The column the user sorted by; null until the user picks one (or after the third click on a column).
-    private EquipmentSortColumn? _sortColumn;
-
     // Assigned by @ref when the page renders for the first time, before the user can click anything.
     private EquipmentModal _equipmentModal = null!;
     private Toast _toast = null!;
@@ -144,9 +141,12 @@ public partial class EquipmentPage(EquipmentApiClient equipmentApi, CategoryApiC
     // Each click on a column moves it to the next state: none → ascending → descending → none.
     private async Task HandleSortAsync(EquipmentSortColumn column)
     {
-        if (_sortColumn != column)
+        // Without a chosen column (null) the server sorts by inventory number ascending. With inventory numbers
+        // assigned one after another this is effectively the order of creation, and unlike the order of the
+        // records in the data file it stays valid when the data move to a database.
+        if (_query.SortBy != column)
         {
-            _sortColumn = column;
+            _query.SortBy = column;
             _query.SortDir = SortDirection.Ascending;
         }
         else if (_query.SortDir == SortDirection.Ascending)
@@ -155,14 +155,10 @@ public partial class EquipmentPage(EquipmentApiClient equipmentApi, CategoryApiC
         }
         else
         {
-            _sortColumn = null;
+            _query.SortBy = null;
             _query.SortDir = SortDirection.Ascending;
         }
 
-        // Without a chosen column the list is sorted by inventory number ascending. With inventory numbers
-        // assigned one after another this is effectively the order of creation, and unlike the order of the
-        // records in the data file it stays valid when the data move to a database.
-        _query.SortBy = _sortColumn ?? EquipmentSortColumn.InventoryNumber;
         await ReloadFromFirstPageAsync();
     }
 
