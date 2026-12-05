@@ -1,3 +1,5 @@
+using EquipmentRegistry.Common.Validation;
+
 namespace EquipmentRegistry.Client.Models;
 
 /// <summary>
@@ -13,5 +15,5 @@ public class ProblemResponse
     /// <summary>
     /// Error messages per field, keyed by the camelCase API field name; present only for validation errors.
     /// </summary>
-    public Dictionary<string, string[]>? Errors { get; set; }
+    public FieldErrors? Errors { get; set; }
 }

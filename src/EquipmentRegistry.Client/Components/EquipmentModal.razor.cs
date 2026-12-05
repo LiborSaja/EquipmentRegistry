@@ -236,13 +236,7 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
         // "Today" is the date of the user's computer; the server checks again in the company time zone.
         var today = DateOnly.FromDateTime(DateTime.Now);
         var fieldErrors = EquipmentFieldRules.Validate(_model.ToRequest(), today);
-        foreach (var (field, messages) in fieldErrors)
-        {
-            foreach (var message in messages)
-            {
-                AddError(field, message);
-            }
-        }
+        AddErrors(fieldErrors);
     }
 
     private void HandleFieldChanged(object? sender, FieldChangedEventArgs args)
@@ -269,15 +263,20 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
         _editContext.NotifyValidationStateChanged();
     }
 
-    private void AddError(string apiField, string message)
+    // Errors of form fields are shown at the field, the others (e.g. version) in the alert.
+    private void AddErrors(FieldErrors fieldErrors)
     {
-        if (_editContext is not null && FormPropertiesByApiField.TryGetValue(apiField, out var propertyName))
+        foreach (var (apiField, messages) in fieldErrors)
         {
-            _messageStore?.Add(_editContext.Field(propertyName), message);
-            return;
+            if (_editContext is not null && FormPropertiesByApiField.TryGetValue(apiField, out var propertyName))
+            {
+                _messageStore?.Add(_editContext.Field(propertyName), messages);
+            }
+            else
+            {
+                _errorDetails.AddRange(messages);
+            }
         }
-
-        _errorDetails.Add(message);
     }
 
     private async Task SaveAsync()
@@ -308,14 +307,7 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
         _canReload = result.StatusCode == HttpStatusCode.Conflict && _recordId is not null;
         _isRecordMissing = result.StatusCode == HttpStatusCode.NotFound;
 
-        foreach (var (field, messages) in result.FieldErrors)
-        {
-            foreach (var message in messages)
-            {
-                AddError(field, message);
-            }
-        }
-
+        AddErrors(result.FieldErrors);
         _editContext?.NotifyValidationStateChanged();
     }
 

@@ -1,7 +1,6 @@
 using EquipmentRegistry.Common.Constants;
 using EquipmentRegistry.Common.Dto;
 using EquipmentRegistry.Common.Enums;
-using EquipmentRegistry.Common.Extensions;
 using EquipmentRegistry.Common.Helpers;
 
 namespace EquipmentRegistry.Common.Validation;
@@ -19,9 +18,9 @@ public static class EquipmentFieldRules
     /// <param name="request">The values to check.</param>
     /// <param name="today">Today's date in the company time zone; passed in so the rules never read the clock.</param>
     /// <returns>Error messages per camelCase field name; empty when the request is valid.</returns>
-    public static Dictionary<string, List<string>> Validate(SaveEquipmentRequest request, DateOnly today)
+    public static FieldErrors Validate(SaveEquipmentRequest request, DateOnly today)
     {
-        var errors = new Dictionary<string, List<string>>();
+        var errors = new FieldErrors();
 
         ValidateInventoryNumber(request, errors);
         ValidateName(request, errors);
@@ -34,7 +33,7 @@ public static class EquipmentFieldRules
         return errors;
     }
 
-    private static void ValidateInventoryNumber(SaveEquipmentRequest request, Dictionary<string, List<string>> errors)
+    private static void ValidateInventoryNumber(SaveEquipmentRequest request, FieldErrors errors)
     {
         var inventoryNumber = InventoryNumberHelper.Normalize(request.InventoryNumber);
 
@@ -48,7 +47,7 @@ public static class EquipmentFieldRules
         }
     }
 
-    private static void ValidateName(SaveEquipmentRequest request, Dictionary<string, List<string>> errors)
+    private static void ValidateName(SaveEquipmentRequest request, FieldErrors errors)
     {
         var name = TextNormalizer.TrimToNull(request.Name);
 
@@ -62,7 +61,7 @@ public static class EquipmentFieldRules
         }
     }
 
-    private static void ValidateCategory(SaveEquipmentRequest request, Dictionary<string, List<string>> errors)
+    private static void ValidateCategory(SaveEquipmentRequest request, FieldErrors errors)
     {
         if (request.CategoryId is null || request.CategoryId == Guid.Empty)
         {
@@ -70,7 +69,7 @@ public static class EquipmentFieldRules
         }
     }
 
-    private static void ValidateNote(SaveEquipmentRequest request, Dictionary<string, List<string>> errors)
+    private static void ValidateNote(SaveEquipmentRequest request, FieldErrors errors)
     {
         var note = TextNormalizer.TrimToNull(request.Note);
 
@@ -80,7 +79,7 @@ public static class EquipmentFieldRules
         }
     }
 
-    private static void ValidatePurchaseDateAndWarranty(SaveEquipmentRequest request, DateOnly today, Dictionary<string, List<string>> errors)
+    private static void ValidatePurchaseDateAndWarranty(SaveEquipmentRequest request, DateOnly today, FieldErrors errors)
     {
         if (request.PurchaseDate is null)
         {
@@ -97,7 +96,7 @@ public static class EquipmentFieldRules
         }
     }
 
-    private static void ValidatePurchasePrice(SaveEquipmentRequest request, Dictionary<string, List<string>> errors)
+    private static void ValidatePurchasePrice(SaveEquipmentRequest request, FieldErrors errors)
     {
         if (request.PurchasePrice is null)
         {
@@ -113,7 +112,7 @@ public static class EquipmentFieldRules
         }
     }
 
-    private static void ValidateStatusAndAssignment(SaveEquipmentRequest request, DateOnly today, Dictionary<string, List<string>> errors)
+    private static void ValidateStatusAndAssignment(SaveEquipmentRequest request, DateOnly today, FieldErrors errors)
     {
         // Without a known status it is unclear whether the assignment fields may be filled in, so they are not checked.
         if (request.Status is null)

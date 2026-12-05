@@ -1,5 +1,6 @@
 using EquipmentRegistry.Common.Constants;
 using EquipmentRegistry.Common.Results;
+using EquipmentRegistry.Common.Validation;
 
 namespace EquipmentRegistry.UnitTests.Common;
 
@@ -30,11 +31,9 @@ public class OperationResultTests
     [Fact]
     public void Validation_FieldErrors_KeepsMessagesPerField()
     {
-        var fieldErrors = new Dictionary<string, List<string>>
-        {
-            [FieldNames.Name] = [ErrorMessages.NameRequired],
-            [FieldNames.PurchasePrice] = [ErrorMessages.PurchasePriceRequired]
-        };
+        var fieldErrors = new FieldErrors();
+        fieldErrors.AddError(FieldNames.Name, ErrorMessages.NameRequired);
+        fieldErrors.AddError(FieldNames.PurchasePrice, ErrorMessages.PurchasePriceRequired);
 
         var error = OperationError.Validation(fieldErrors);
 

@@ -1,4 +1,5 @@
 using EquipmentRegistry.Common.Results;
+using EquipmentRegistry.Common.Validation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
@@ -65,7 +66,7 @@ public static class OperationResultExtensions
 
     // ValidationProblemDetails are built from the model state; the keys are the camelCase field names
     // from the Business layer, so the client can show each error at its field.
-    private static ModelStateDictionary ToModelState(IReadOnlyDictionary<string, string[]> fieldErrors)
+    private static ModelStateDictionary ToModelState(FieldErrors fieldErrors)
     {
         var modelState = new ModelStateDictionary();
         foreach (var (field, messages) in fieldErrors)

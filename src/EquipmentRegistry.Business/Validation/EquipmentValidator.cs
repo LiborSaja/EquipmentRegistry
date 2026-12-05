@@ -1,7 +1,6 @@
 using EquipmentRegistry.Business.Time;
 using EquipmentRegistry.Common.Constants;
 using EquipmentRegistry.Common.Dto;
-using EquipmentRegistry.Common.Extensions;
 using EquipmentRegistry.Common.Results;
 using EquipmentRegistry.Common.Validation;
 using EquipmentRegistry.DataAccess.Interfaces;

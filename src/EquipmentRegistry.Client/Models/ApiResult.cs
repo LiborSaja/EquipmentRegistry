@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
+using EquipmentRegistry.Common.Validation;
 
 namespace EquipmentRegistry.Client.Models;
 
@@ -11,10 +12,8 @@ namespace EquipmentRegistry.Client.Models;
 /// <typeparam name="T">Type of the value returned on success.</typeparam>
 public sealed class ApiResult<T>
 {
-    private static readonly IReadOnlyDictionary<string, string[]> NoFieldErrors = new Dictionary<string, string[]>();
-
     private ApiResult(
-        T? value, HttpStatusCode? statusCode, string? errorMessage, IReadOnlyDictionary<string, string[]> fieldErrors)
+        T? value, HttpStatusCode? statusCode, string? errorMessage, FieldErrors fieldErrors)
     {
         Value = value;
         StatusCode = statusCode;
@@ -49,7 +48,7 @@ public sealed class ApiResult<T>
     /// Error messages per field, keyed by the camelCase API field name. Empty unless the API returned
     /// validation errors.
     /// </summary>
-    public IReadOnlyDictionary<string, string[]> FieldErrors { get; }
+    public FieldErrors FieldErrors { get; }
 
     /// <summary>
     /// Creates a successful result.
@@ -58,7 +57,7 @@ public sealed class ApiResult<T>
     /// <returns>The successful result.</returns>
     public static ApiResult<T> Success(T value)
     {
-        var result = new ApiResult<T>(value, null, null, NoFieldErrors);
+        var result = new ApiResult<T>(value, null, null, new FieldErrors());
         return result;
     }
 
@@ -70,9 +69,9 @@ public sealed class ApiResult<T>
     /// <param name="fieldErrors">Error messages per field; null when there are none.</param>
     /// <returns>The failed result.</returns>
     public static ApiResult<T> Failure(
-        HttpStatusCode? statusCode, string errorMessage, IReadOnlyDictionary<string, string[]>? fieldErrors = null)
+        HttpStatusCode? statusCode, string errorMessage, FieldErrors? fieldErrors = null)
     {
-        var result = new ApiResult<T>(default, statusCode, errorMessage, fieldErrors ?? NoFieldErrors);
+        var result = new ApiResult<T>(default, statusCode, errorMessage, fieldErrors ?? new FieldErrors());
         return result;
     }
 }
