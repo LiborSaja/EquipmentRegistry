@@ -111,84 +111,32 @@ public class EquipmentManager(
     public async Task<OperationResult<EquipmentDetailDto>> UpdateAsync(
         Guid id, SaveEquipmentRequest request, CancellationToken ct)
     {
-        if (request.Version is null)
-        {
-            return VersionRequired();
-        }
-
-        var current = await equipmentRepository.GetByIdAsync(id, ct);
-        if (current is null)
-        {
-            return NotFound();
-        }
-
-        if (current.Version != request.Version)
-        {
-            return VersionConflict(current.InventoryNumber);
-        }
-
-        if (current.IsDeleted)
-        {
-            return Conflict(ErrorMessages.DeletedIsReadOnly);
-        }
-
-        var validationError = await validator.ValidateAsync(request, ct);
-        if (validationError is not null)
-        {
-            return OperationResult<EquipmentDetailDto>.Failure(validationError);
-        }
-
-        var changed = EquipmentMapper.ApplyRequest(current, request);
-        var result = await SaveChangeAsync(changed, request.Version.Value, ct);
-        if (result.IsSuccess)
-        {
-            logger.LogInformation("Updated equipment {InventoryNumber}.", result.Value.InventoryNumber);
-        }
-
+        var result = await ModifyAsync(id, request.Version, current => ApplyUpdateAsync(current, request, ct), "Updated", ct);
         return result;
     }
 
     /// <inheritdoc />
     public async Task<OperationResult<EquipmentDetailDto>> DeleteAsync(Guid id, int? version, CancellationToken ct)
     {
-        if (version is null)
-        {
-            return VersionRequired();
-        }
-
-        var current = await equipmentRepository.GetByIdAsync(id, ct);
-        if (current is null)
-        {
-            return NotFound();
-        }
-
-        if (current.Version != version)
-        {
-            return VersionConflict(current.InventoryNumber);
-        }
-
-        if (current.IsDeleted)
-        {
-            return Conflict(ErrorMessages.AlreadyDeleted);
-        }
-
-        if (current.Status == EquipmentStatus.Assigned)
-        {
-            return Conflict(ErrorMessages.CannotDeleteAssigned);
-        }
-
-        var deleted = current with { IsDeleted = true, DeletedAt = clock.GetNow() };
-        var result = await SaveChangeAsync(deleted, version.Value, ct);
-        if (result.IsSuccess)
-        {
-            logger.LogInformation("Cancelled equipment {InventoryNumber}.", result.Value.InventoryNumber);
-        }
-
+        var result = await ModifyAsync(id, version, current => Task.FromResult(ApplyDelete(current)), "Cancelled", ct);
         return result;
     }
 
     /// <inheritdoc />
     public async Task<OperationResult<EquipmentDetailDto>> RestoreAsync(Guid id, int? version, CancellationToken ct)
+    {
+        var result = await ModifyAsync(id, version, current => Task.FromResult(ApplyRestore(current)), "Restored", ct);
+        return result;
+    }
+
+    // The common flow of every change of an existing record, in the order described on the class:
+    // missing version, record not found, stale version, then the operation's own rules and the write.
+    private async Task<OperationResult<EquipmentDetailDto>> ModifyAsync(
+        Guid id,
+        int? version,
+        Func<Equipment, Task<OperationResult<Equipment>>> change,
+        string action,
+        CancellationToken ct)
     {
         if (version is null)
         {
@@ -206,18 +154,72 @@ public class EquipmentManager(
             return VersionConflict(current.InventoryNumber);
         }
 
+        var changeResult = await change(current);
+        if (!changeResult.IsSuccess)
+        {
+            return OperationResult<EquipmentDetailDto>.Failure(changeResult.Error);
+        }
+
+        var result = await SaveChangeAsync(changeResult.Value, version.Value, ct);
+        if (result.IsSuccess)
+        {
+            logger.LogInformation("{Action} equipment {InventoryNumber}.", action, result.Value.InventoryNumber);
+        }
+
+        return result;
+    }
+
+    private async Task<OperationResult<Equipment>> ApplyUpdateAsync(
+        Equipment current, SaveEquipmentRequest request, CancellationToken ct)
+    {
+        if (current.IsDeleted)
+        {
+            return Rejected(ErrorMessages.DeletedIsReadOnly);
+        }
+
+        var validationError = await validator.ValidateAsync(request, ct);
+        if (validationError is not null)
+        {
+            return OperationResult<Equipment>.Failure(validationError);
+        }
+
+        var updated = EquipmentMapper.ApplyRequest(current, request);
+        var result = OperationResult<Equipment>.Success(updated);
+        return result;
+    }
+
+    private OperationResult<Equipment> ApplyDelete(Equipment current)
+    {
+        if (current.IsDeleted)
+        {
+            return Rejected(ErrorMessages.AlreadyDeleted);
+        }
+
+        if (current.Status == EquipmentStatus.Assigned)
+        {
+            return Rejected(ErrorMessages.CannotDeleteAssigned);
+        }
+
+        var deleted = current with { IsDeleted = true, DeletedAt = clock.GetNow() };
+        var result = OperationResult<Equipment>.Success(deleted);
+        return result;
+    }
+
+    private static OperationResult<Equipment> ApplyRestore(Equipment current)
+    {
         if (!current.IsDeleted)
         {
-            return Conflict(ErrorMessages.CannotRestoreActive);
+            return Rejected(ErrorMessages.CannotRestoreActive);
         }
 
         var restored = current with { IsDeleted = false, DeletedAt = null };
-        var result = await SaveChangeAsync(restored, version.Value, ct);
-        if (result.IsSuccess)
-        {
-            logger.LogInformation("Restored equipment {InventoryNumber}.", result.Value.InventoryNumber);
-        }
+        var result = OperationResult<Equipment>.Success(restored);
+        return result;
+    }
 
+    private static OperationResult<Equipment> Rejected(string message)
+    {
+        var result = OperationResult<Equipment>.Failure(OperationError.Conflict(message));
         return result;
     }
 
@@ -252,7 +254,7 @@ public class EquipmentManager(
     {
         logger.LogWarning("Rejected a change of equipment {InventoryNumber} with a stale version.", inventoryNumber);
 
-        var result = Conflict(ErrorMessages.ConcurrencyConflict);
+        var result = OperationResult<EquipmentDetailDto>.Failure(OperationError.Conflict(ErrorMessages.ConcurrencyConflict));
         return result;
     }
 
@@ -266,12 +268,6 @@ public class EquipmentManager(
     private static OperationResult<EquipmentDetailDto> NotFound()
     {
         var result = OperationResult<EquipmentDetailDto>.Failure(OperationError.NotFound(ErrorMessages.EquipmentNotFound));
-        return result;
-    }
-
-    private static OperationResult<EquipmentDetailDto> Conflict(string message)
-    {
-        var result = OperationResult<EquipmentDetailDto>.Failure(OperationError.Conflict(message));
         return result;
     }
 }
