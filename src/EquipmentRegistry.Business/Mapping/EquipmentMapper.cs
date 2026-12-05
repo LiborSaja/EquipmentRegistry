@@ -1,5 +1,4 @@
 using EquipmentRegistry.Common.Dto;
-using EquipmentRegistry.Common.Helpers;
 using EquipmentRegistry.DataAccess.Entities;
 using EquipmentRegistry.DataAccess.Interfaces;
 
@@ -97,18 +96,19 @@ public static class EquipmentMapper
     public static Equipment ApplyRequest(Equipment equipment, SaveEquipmentRequest request)
     {
         // The required values are not null here, because the request passed validation.
+        var normalized = request.Normalized();
         var changed = equipment with
         {
-            InventoryNumber = InventoryNumberHelper.Normalize(request.InventoryNumber),
-            Name = TextNormalizer.TrimToNull(request.Name) ?? string.Empty,
-            CategoryId = request.CategoryId!.Value,
-            Status = request.Status!.Value,
-            AssignedTo = TextNormalizer.TrimToNull(request.AssignedTo),
-            AssignedDate = request.AssignedDate,
-            PurchaseDate = request.PurchaseDate!.Value,
-            PurchasePrice = request.PurchasePrice!.Value,
-            WarrantyUntil = request.WarrantyUntil,
-            Note = TextNormalizer.TrimToNull(request.Note)
+            InventoryNumber = normalized.InventoryNumber!,
+            Name = normalized.Name!,
+            CategoryId = normalized.CategoryId!.Value,
+            Status = normalized.Status!.Value,
+            AssignedTo = normalized.AssignedTo,
+            AssignedDate = normalized.AssignedDate,
+            PurchaseDate = normalized.PurchaseDate!.Value,
+            PurchasePrice = normalized.PurchasePrice!.Value,
+            WarrantyUntil = normalized.WarrantyUntil,
+            Note = normalized.Note
         };
         return changed;
     }

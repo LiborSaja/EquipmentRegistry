@@ -8,7 +8,7 @@ namespace EquipmentRegistry.Common.Validation;
 /// <summary>
 /// Pure field rules of an equipment record, used by the client for immediate feedback and by the server.
 /// Rules that need stored data (unique inventory number, existing category) are checked on the server only.
-/// Text values are checked after trimming, because they are stored trimmed.
+/// The request is checked in its normalized form (<see cref="SaveEquipmentRequest.Normalized"/>), because it is stored so.
 /// </summary>
 public static class EquipmentFieldRules
 {
@@ -21,23 +21,24 @@ public static class EquipmentFieldRules
     public static FieldErrors Validate(SaveEquipmentRequest request, DateOnly today)
     {
         var errors = new FieldErrors();
+        var normalized = request.Normalized();
 
-        ValidateInventoryNumber(request, errors);
-        ValidateName(request, errors);
-        ValidateCategory(request, errors);
-        ValidateNote(request, errors);
-        ValidatePurchaseDateAndWarranty(request, today, errors);
-        ValidatePurchasePrice(request, errors);
-        ValidateStatusAndAssignment(request, today, errors);
+        ValidateInventoryNumber(normalized, errors);
+        ValidateName(normalized, errors);
+        ValidateCategory(normalized, errors);
+        ValidateNote(normalized, errors);
+        ValidatePurchaseDateAndWarranty(normalized, today, errors);
+        ValidatePurchasePrice(normalized, errors);
+        ValidateStatusAndAssignment(normalized, today, errors);
 
         return errors;
     }
 
     private static void ValidateInventoryNumber(SaveEquipmentRequest request, FieldErrors errors)
     {
-        var inventoryNumber = InventoryNumberHelper.Normalize(request.InventoryNumber);
+        var inventoryNumber = request.InventoryNumber;
 
-        if (inventoryNumber.Length == 0)
+        if (string.IsNullOrEmpty(inventoryNumber))
         {
             errors.AddError(FieldNames.InventoryNumber, ErrorMessages.InventoryNumberRequired);
         }
@@ -49,7 +50,7 @@ public static class EquipmentFieldRules
 
     private static void ValidateName(SaveEquipmentRequest request, FieldErrors errors)
     {
-        var name = TextNormalizer.TrimToNull(request.Name);
+        var name = request.Name;
 
         if (name is null)
         {
@@ -71,7 +72,7 @@ public static class EquipmentFieldRules
 
     private static void ValidateNote(SaveEquipmentRequest request, FieldErrors errors)
     {
-        var note = TextNormalizer.TrimToNull(request.Note);
+        var note = request.Note;
 
         if (note is not null && note.Length > EquipmentLimits.NoteMaxLength)
         {
@@ -127,7 +128,7 @@ public static class EquipmentFieldRules
             return;
         }
 
-        var assignedTo = TextNormalizer.TrimToNull(request.AssignedTo);
+        var assignedTo = request.AssignedTo;
 
         if (request.Status != EquipmentStatus.Assigned)
         {

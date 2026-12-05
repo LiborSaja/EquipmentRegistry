@@ -1,6 +1,5 @@
 using EquipmentRegistry.Common.Dto;
 using EquipmentRegistry.Common.Enums;
-using EquipmentRegistry.Common.Helpers;
 
 namespace EquipmentRegistry.Client.Models;
 
@@ -142,36 +141,18 @@ public class EquipmentFormModel
     }
 
     /// <summary>
-    /// Checks whether saving the form would change the values it was created with.
+    /// Checks whether saving the form would change the values it was created with. The values are compared
+    /// as they would be stored, so e.g. a note typed and deleted again is not reported as a change.
     /// </summary>
     /// <returns>True when the user has unsaved changes.</returns>
     public bool IsDirty()
     {
-        var currentValues = ToRequest();
-        var isDirty = !HaveSameValues(currentValues, _originalValues);
+        var isDirty = ToRequest().Normalized() != _originalValues;
         return isDirty;
     }
 
     private void RememberOriginalValues()
     {
-        _originalValues = ToRequest();
-    }
-
-    // Texts are compared the way the server stores them (trimmed, empty as null), so e.g. a note
-    // typed and deleted again is not reported as a change.
-    private static bool HaveSameValues(SaveEquipmentRequest current, SaveEquipmentRequest original)
-    {
-        var haveSameValues =
-            TextNormalizer.TrimToNull(current.InventoryNumber) == TextNormalizer.TrimToNull(original.InventoryNumber)
-            && TextNormalizer.TrimToNull(current.Name) == TextNormalizer.TrimToNull(original.Name)
-            && current.CategoryId == original.CategoryId
-            && current.Status == original.Status
-            && TextNormalizer.TrimToNull(current.AssignedTo) == TextNormalizer.TrimToNull(original.AssignedTo)
-            && current.AssignedDate == original.AssignedDate
-            && current.PurchaseDate == original.PurchaseDate
-            && current.PurchasePrice == original.PurchasePrice
-            && current.WarrantyUntil == original.WarrantyUntil
-            && TextNormalizer.TrimToNull(current.Note) == TextNormalizer.TrimToNull(original.Note);
-        return haveSameValues;
+        _originalValues = ToRequest().Normalized();
     }
 }

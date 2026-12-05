@@ -1,12 +1,14 @@
 using EquipmentRegistry.Common.Enums;
+using EquipmentRegistry.Common.Helpers;
 
 namespace EquipmentRegistry.Common.Dto;
 
 /// <summary>
 /// Values for creating or updating an equipment record. Required values are nullable on purpose:
 /// a missing value is reported by the field rules as a field error, not as a JSON binding error.
+/// A record, so two requests with the same values are equal (used by the popup to detect unsaved changes).
 /// </summary>
-public class SaveEquipmentRequest
+public sealed record SaveEquipmentRequest
 {
     /// <summary>
     /// Inventory number in the format INV-0000, unique among all records including cancelled ones. Required.
@@ -63,4 +65,21 @@ public class SaveEquipmentRequest
     /// Version of the record loaded by the client. Required for an update, ignored when creating.
     /// </summary>
     public int? Version { get; set; }
+
+    /// <summary>
+    /// Returns a copy with the values as they are checked and stored: texts trimmed, empty optional texts
+    /// as null and a missing inventory number as an empty string.
+    /// </summary>
+    /// <returns>The normalized copy.</returns>
+    public SaveEquipmentRequest Normalized()
+    {
+        var normalized = this with
+        {
+            InventoryNumber = InventoryNumberHelper.Normalize(InventoryNumber),
+            Name = TextNormalizer.TrimToNull(Name),
+            AssignedTo = TextNormalizer.TrimToNull(AssignedTo),
+            Note = TextNormalizer.TrimToNull(Note)
+        };
+        return normalized;
+    }
 }
