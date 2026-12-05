@@ -25,24 +25,34 @@ Jednostránková webová aplikace pro evidenci firemního vybavení (notebooky, 
 
 **Seznam vybavení**
 
-- tabulka s hlavními údaji: inventární číslo, název, kategorie, stav, přiděleno,
-- u každého řádku akce Detail/Upravit a Zrušit, u zrušených záznamů Obnovit,
-- nad tabulkou tlačítka Nový záznam a Export CSV,
-- řazení kliknutím na záhlaví kteréhokoli sloupce (kategorie a přiděleno se řadí podle zobrazeného jména),
+- tabulka s hlavními údaji: inventární číslo, název, kategorie, stav, přiděleno; dlouhé texty se zkrátí
+  a celé se zobrazí při najetí myší,
+- u každého řádku menu akcí (⋯): Upravit a Zrušit, u zrušených záznamů Detail a Obnovit; kliknutí
+  na řádek (nebo Enter) otevře záznam,
+- přidělené vybavení nabízí Zrušit zašedle – tooltip i dialog po kliknutí vysvětlí proč,
+- nad tabulkou hledání, přepínač „Zobrazit zrušené“ a tlačítka Nový záznam a Export CSV,
+- řazení kliknutím na záhlaví kteréhokoli sloupce: vzestupně ▲ → sestupně ▼ → výchozí pořadí
+  (kategorie a přiděleno se řadí podle zobrazeného jména),
 - fulltextové hledání v inventárním čísle a názvu (bez ohledu na velikost písmen a diakritiku),
-- filtr podle kategorie a stavu, přepínač „Zobrazit zrušené“,
-- stránkování po 10 záznamech **na straně serveru**,
-- srozumitelný stav načítání, chyby a prázdného výsledku.
+- filtr podle kategorie a stavu přes ikonu filtru v záhlaví sloupce; aktivní filtry jsou vidět jako
+  štítky nad tabulkou a lze je jednotlivě i najednou zrušit,
+- stránkování po 10 záznamech **na straně serveru** (« ‹ 5 / 95 › », kliknutím na číslo stránky lze
+  skočit na libovolnou stránku),
+- srozumitelný stav načítání, chyby a prázdného výsledku; úspěšná akce se oznámí krátkým oznámením
+  v rohu, chyba akce dialogem.
 
 **Popup okno** – jedno modální okno pro vytvoření, zobrazení i úpravu záznamu
 
 - u aktivního záznamu se okno otevře rovnou pro úpravu, zrušený záznam je jen pro čtení včetně data
   zrušení (upravit ho lze až po obnovení),
+- u nového záznamu je předvyplněné další volné inventární číslo (nejvyšší existující + 1, včetně
+  zrušených); uživatel ho může přepsat, jedinečnost dál ověřuje server,
 - kategorie se vybírá z rozbalovacího seznamu (číselník je předvyplněný v `categories.json`, správa
   v UI není potřeba),
 - validace na klientu i na serveru, chyby se zobrazují u konkrétních polí,
 - po uložení se okno zavře a tabulka obnoví bez načtení celé stránky,
-- zavření s neuloženými změnami vyžaduje potvrzení.
+- zavření s neuloženými změnami vyžaduje potvrzení; stránka pod otevřeným oknem je zablokovaná
+  (`inert`) pro myš i klávesnici, takže rozepsaný formulář nejde přepsat ani otevřením jiného záznamu.
 
 **Zrušení záznamu (soft delete)**
 
@@ -199,11 +209,12 @@ příkaz.
 ┌──────────────────────▼──────────────────────┐   │  Enumy               │
 │  Business – managery a obchodní pravidla    │   │  Konstanty           │
 │  validace, kontrola pravidel, mapování,     │   │  Validační pravidla  │
-│  dotazy (filtr, hledání, řazení), export    │   │  polí                │
+│  stránkování, export                        │   │  polí                │
 └──────────────────────┬──────────────────────┘   │  Helpery             │
                        │                          │                      │
 ┌──────────────────────▼──────────────────────┐   │  (sdílí všechny      │
 │  DataAccess – repozitáře                    │   │   vrstvy i klient)   │
+│  dotazy (filtr, hledání, řazení, stránka),  │   │                      │
 │  rozhraní + implementace nad JSON soubory   │   │                      │
 └──────────────────────┬──────────────────────┘   └──────────────────────┘
                        │
@@ -237,21 +248,29 @@ public async Task<IActionResult> Update(Guid id, SaveEquipmentRequest request, C
 **Business (managery)** – třídy s business logikou se jmenují `*Manager` (`EquipmentManager`,
 `CategoryManager`, `EquipmentExportManager`), aby se nepletly s pojmem „service“, který .NET používá
 pro cokoli registrovaného v DI. Zajišťují validaci, vyhodnocení obchodních pravidel, soft delete, obnovu,
-filtrování, řazení, stránkování a export. Výsledek zápisu z repozitáře převedou na `OperationResult`.
+normalizaci stránkování, nastavení času změny (`updatedAt`, `deletedAt`) a export. Výsledek zápisu
+z repozitáře převedou na `OperationResult`.
 
-**DataAccess (repozitáře)** – zajišťují přístup k datům a při zápisu vynucují jedinečnost inventárního
-čísla a kontrolu verze. Business vrstva zná pouze rozhraní `IEquipmentRepository` / `ICategoryRepository`,
-takže výměna JSON úložiště za databázi znamená napsat novou implementaci a změnit registraci DI.
+**DataAccess (repozitáře)** – zajišťují přístup k datům: filtrování, hledání, řazení a výběr stránky
+(`SearchAsync` vrací jen požadovanou stránku a celkový počet), při zápisu vynucují jedinečnost
+inventárního čísla a kontrolu verze a přidělují `Id` a `Version`. Business vrstva zná pouze rozhraní
+`IEquipmentRepository` / `ICategoryRepository` a nikdy nenačítá všechna data, aby je filtrovala sama.
+Výměna JSON úložiště za databázi proto znamená napsat novou implementaci rozhraní, ve které se filtr,
+řazení a stránka přeloží na `WHERE`, `ORDER BY` a `OFFSET/FETCH` (např. EF Core s českou collation
+bez rozlišení diakritiky), a změnit registraci DI – managery, controllery ani klient se nemění.
 
 **Common** – věci sdílené všemi vrstvami, které nejsou business logikou: DTO, result pattern, enumy,
-konstanty, čistá validační pravidla polí a helpery (formát inventárního čísla, práce s cenou,
+konstanty, čistá validační pravidla polí, pravidla stavu záznamu (co lze upravit, zrušit, obnovit)
+a helpery (formát inventárního čísla, práce s cenou,
 odstranění diakritiky, české řazení, tvorba CSV).
 
 ### Příklad toku požadavku – uložení úpravy
 
 1. **Client** – `EquipmentApiClient` pošle `PUT /api/equipment/{id}` včetně `version`.
 2. **Controller** – předá požadavek manageru.
-3. **Manager** – zvaliduje vstupní data, ověří kategorii a namapuje request na entitu.
+3. **Manager** – ověří, že request obsahuje verzi, načte záznam z repozitáře a zkontroluje, že existuje,
+   že verze není zastaralá a že zrušený záznam se neupravuje. Pak zvaliduje vstupní data včetně
+   existence kategorie, přenese hodnoty na entitu a nastaví čas změny.
 4. **Repository** – pod jedním zámkem načte aktuální záznam, ověří jeho verzi a jedinečnost inventárního
    čísla včetně zrušených záznamů. Z kontroly jedinečnosti vynechá upravovaný záznam. Pokud kontroly projdou,
    zvýší verzi a atomicky zapíše soubor.
@@ -271,29 +290,34 @@ EquipmentRegistry/
 ├── EquipmentRegistry.slnx         solution
 ├── README.md
 ├── src/
-│   ├── EquipmentRegistry.Common/        sdílené: Dto, Results, Enums, Constants, Validation, Helpers, Extensions
-│   ├── EquipmentRegistry.DataAccess/    Entities, Interfaces, Repositories, Storage (JsonFileStore), Options
-│   ├── EquipmentRegistry.Business/      Interfaces, Managers, Validation, Queries, Mapping, Time
+│   ├── EquipmentRegistry.Common/        sdílené: Dto, Results, Enums, Constants, Validation, Helpers
+│   ├── EquipmentRegistry.DataAccess/    Entities, Interfaces, Repositories, Queries, Storage (JsonFileStore), Options
+│   ├── EquipmentRegistry.Business/      Interfaces, Managers, Validation, Queries (stránkování), Mapping, Time, Options
 │   ├── EquipmentRegistry.Api/           Controllers, Extensions, ErrorHandling, data, Program.cs
-│   └── EquipmentRegistry.Client/        Pages, Components, Services, Models, wwwroot
+│   └── EquipmentRegistry.Client/        Pages, Components, Layout, Services, Models, wwwroot
 └── tests/
     ├── EquipmentRegistry.UnitTests/         Common, Business, DataAccess
     ├── EquipmentRegistry.IntegrationTests/  celé API nad dočasnou kopií dat
     ├── EquipmentRegistry.E2ETests/          Playwright – hlavní scénář
-    └── TestData/velka-sada/                 1000 záznamů pro stránkování a výkon
+    └── TestData/
+        ├── zakladni-sada/                   pevná kopie přiložených dat pro testy (40 záznamů)
+        └── velka-sada/                      1000 záznamů pro stránkování a výkon
 ```
 
 Hlavní komponenty klienta:
 
-| Komponenta         | Účel                                                              |
-| ------------------ | ----------------------------------------------------------------- |
-| `EquipmentPage`    | stránka se seznamem, drží stav filtrů, řazení, stránky a načítání |
-| `EquipmentFilters` | hledání, kategorie, stav, přepínač „Zobrazit zrušené“             |
-| `EquipmentTable`   | tabulka s řazením a akcemi řádků                                  |
-| `Pagination`       | přepínání stránek                                                 |
-| `EquipmentModal`   | popup pro nový záznam / detail / úpravu                           |
-| `ConfirmDialog`    | potvrzení zrušení a zavření s neuloženými změnami                 |
-| `StateMessage`     | načítání / chyba / prázdný výsledek                               |
+| Komponenta       | Účel                                                                                                                                            |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EquipmentPage`  | stránka se seznamem: panel nástrojů (hledání, „Zobrazit zrušené“, nový záznam, export), aktivní filtry, stav filtrů, řazení, stránky a načítání |
+| `EquipmentTable` | tabulka s řazením kliknutím na záhlaví, filtry kategorie a stavu v záhlaví a menu akcí řádků; klik na řádek otevře záznam                       |
+| `PopupMenu`      | malé menu u tlačítka (akce řádku, volba filtru) – ovládání klávesnicí, zavření Escapem a klikem mimo                                            |
+| `FilterChip`     | štítek aktivního filtru s tlačítkem pro jeho odebrání                                                                                           |
+| `Pagination`     | přepínání stránek (« ‹ 5 / 95 › ») a skok na zadanou stránku                                                                                    |
+| `EquipmentModal` | popup pro nový záznam / detail / úpravu                                                                                                         |
+| `ConfirmDialog`  | potvrzení zrušení a zavření s neuloženými změnami; bez tlačítka „zpět“ informační dialog                                                        |
+| `Toast`          | oznámení o úspěchu v rohu stránky, samo zmizí po 5 s                                                                                            |
+| `StateMessage`   | načítání / chyba / prázdný výsledek                                                                                                             |
+| `StatusBadge`    | barevný štítek stavu záznamu v tabulce                                                                                                          |
 
 ---
 
@@ -307,10 +331,11 @@ Hlavní komponenty klienta:
 | `PUT`    | `/api/equipment/{id}`                   | úprava (v těle `version`)                                                                                                                                     |
 | `DELETE` | `/api/equipment/{id}?version=N`         | zrušení (soft delete) – vrací záznam s novou verzí                                                                                                            |
 | `POST`   | `/api/equipment/{id}/restore?version=N` | obnovení zrušeného záznamu – vrací záznam s novou verzí                                                                                                       |
+| `GET`    | `/api/equipment/next-inventory-number`  | návrh dalšího volného inventárního čísla `{ inventoryNumber }` (`null`, když je řada vyčerpaná)                                                              |
 | `GET`    | `/api/equipment/export`                 | CSV export – stejné filtry a řazení jako seznam, bez stránkování                                                                                              |
 | `GET`    | `/api/categories`                       | číselník kategorií                                                                                                                                            |
 
-Parametry seznamu: `sortBy` = `InventoryNumber` | `Name` | `Category` | `Status` | `AssignedTo`,
+Parametry seznamu (všechny nepovinné): `sortBy` = `InventoryNumber` | `Name` | `Category` | `Status` | `AssignedTo`,
 `sortDir` = `Ascending` | `Descending` (velikost písmen nehraje roli), `status` = `InStock` | `Assigned` |
 `InRepair` | `Retired`. Výchozí je první stránka po 10 záznamech seřazená podle inventárního čísla;
 velikost stránky je omezená na 100 záznamů.
@@ -354,12 +379,14 @@ u polí, což je pár desítek řádků kódu, takže knihovna by byla zbytečn�
 
 ### Ukládání do JSON souborů
 
-- Při startu se data načtou do paměti, dotazy běží nad nimi.
-- Pole `updatedAt` z dodaných dat se zachovává a aktualizuje při každé změně, aby se při přepisu
-  souboru neztratilo. V datovém modelu zadání není, proto se v UI nezobrazuje.
+- Při startu se data načtou do paměti, dotazy běží nad nimi (`EquipmentQueryBuilder` v DataAccess).
+  Data v paměti jsou neměnný seznam (`ImmutableList`), který zápis nahradí novou verzí – čtení proto
+  nepotřebuje zámek a nikdy nevidí napůl provedenou změnu.
+- Pole `updatedAt` z dodaných dat se zachovává a Business vrstva ho nastavuje při každé změně, aby se
+  při přepisu souboru neztratilo. V datovém modelu zadání není, proto se v UI nezobrazuje.
 - **Souběžné požadavky:** vytvoření i úprava ověřují jedinečnost inventárního čísla pod stejným zámkem
-  (`SemaphoreSlim`), pod kterým ukládají změnu. Dva souběžné požadavky tak nemohou uložit stejné číslo
-  ke dvěma záznamům. Stav v paměti se aktualizuje až po úspěšném nahrazení souboru.
+  (`SemaphoreSlim`), pod kterým ukládají změnu. Zámek chrání jen zápisy. Dva souběžné požadavky
+  tak nemohou uložit stejné číslo ke dvěma záznamům. Stav v paměti se aktualizuje až po úspěšném nahrazení souboru.
 - **Pád uprostřed zápisu:** data se zapíší nejdřív do dočasného souboru, ten se uloží na disk
   a teprve pak se atomicky přejmenuje přes původní soubor. Soubor tedy nikdy nezůstane napůl zapsaný.
 - **Úklid po pádu:** pokud při startu zůstal dočasný soubor po přerušeném zápisu, aplikace to zaloguje
@@ -375,7 +402,7 @@ Logování probíhá přes `ILogger`, úrovně se nastavují v `appsettings.json
 
 - **Information** – start aplikace (použitý datový adresář, počet načtených záznamů) a změny dat
   (vytvoření, úprava, zrušení a obnovení s inventárním číslem),
-- **Warning** – odmítnuté konflikty verzí, úklid dočasného souboru po pádu,
+- **Warning** – odmítnuté konflikty verzí, úklid dočasného souboru po pádu, chybějící soubor kategorií,
 - **Error** – neočekávané chyby.
 
 ### Souběžná editace (optimistic concurrency)
@@ -402,7 +429,10 @@ Duplicitní inventární číslo vrací `400` s chybou u pole (ne `409`) – už
 Čistá pravidla polí (formát `INV-0000`, délky, data, cena, pole podmíněná stavem) jsou
 v `Common/Validation`. Používá je klient pro okamžitou odezvu i serverový `EquipmentValidator`,
 který navíc ověřuje existenci kategorie. Jedinečnost inventárního čísla ověřuje repozitář při zápisu.
-Server je vždy zdrojem pravdy.
+Stejně tak pravidla stavu záznamu (`EquipmentStateRules` – zrušený záznam nelze upravit, přidělené
+vybavení nelze zrušit) používá klient pro zašedlé akce v tabulce i manager na serveru. Validátor vrací
+už normalizované hodnoty s vyplněnými povinnými poli (`ValidEquipmentValues`), takže je zbytek
+serveru nemusí znovu kontrolovat. Server je vždy zdrojem pravdy.
 
 ### Hledání a řazení v češtině
 
@@ -419,8 +449,8 @@ datum „dnes“ by mohlo krátce po půlnoci vyjít jako „zítra“ a projít
 - „Dnes“ se proto počítá v **časovém pásmu firmy** nastaveném v `appsettings.json`
   (`Business:TimeZone`, výchozí `Europe/Prague`) – nezávisle na tom, kde server běží.
   Pro firmu v jiné zemi stačí změnit nastavení, kód zůstává stejný.
-- Aktuální čas se získává přes `TimeProvider`, aby šlo v testech nastavit konkrétní „dnešek“
-  a spolehlivě otestovat hraniční případy.
+- Aktuální čas se získává přes `TimeProvider` (v Business vrstvě obalený třídou `BusinessClock`),
+  aby šlo v testech nastavit konkrétní „dnešek“ a spolehlivě otestovat hraniční případy.
 
 ---
 
@@ -451,8 +481,11 @@ namespace EquipmentRegistry.Business.Managers;
 /// <summary>
 /// Business logic for equipment: validation, business rules, soft delete and optimistic concurrency.
 /// </summary>
-public class EquipmentManager(IEquipmentRepository repository, EquipmentValidator validator)
-    : IEquipmentManager
+public class EquipmentManager(
+    IEquipmentRepository equipmentRepository,
+    EquipmentValidator validator,
+    BusinessClock clock,
+    ILogger<EquipmentManager> logger) : IEquipmentManager
 {
     /// <inheritdoc />
     public async Task<OperationResult<EquipmentDetailDto>> UpdateAsync(
@@ -471,13 +504,17 @@ Vybrané dvě:
 
 1. **Export aktuálně filtrovaného seznamu do CSV**
     - controller jen vrátí soubor, logiku má `EquipmentExportManager`,
-    - filtr a řazení sdílí se seznamem (`EquipmentQueryBuilder`), exportuje se tedy přesně to,
-      co uživatel vidí – ale všechny stránky,
+    - filtr a řazení sdílí se seznamem (stejný dotaz do repozitáře, jen bez stránkování),
+      exportuje se tedy přesně to, co uživatel vidí – ale všechny stránky,
     - `CsvWriter` řeší escapování, oddělovač `;` a UTF-8 s BOM, aby soubor správně otevřel český Excel.
 2. **E2E test hlavního scénáře (Playwright)**
     - aplikace se v testu spustí nad dočasnou kopií dat,
     - scénář: seznam → nový záznam s chybou validace → oprava a uložení → vyhledání → úprava →
-      zavření s neuloženými změnami → zrušení → zobrazení zrušených → obnovení.
+      zavření s neuloženými změnami → zrušení → zobrazení zrušených → obnovení; navíc řazení, filtr
+      se štítky, stránkování, předvyplněné inventární číslo, zašedlé zrušení přiděleného vybavení
+      a zablokování stránky pod otevřeným popupem,
+    - test běží v okně 1920×969 (maximalizovaný prohlížeč na Full HD) a ověřuje, že seznam
+      ani popup nepotřebují posuvník.
 
 ---
 
@@ -485,8 +522,8 @@ Vybrané dvě:
 
 | Projekt            | Počet | Co testuje                                                                                                                                        |
 | ------------------ | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `UnitTests`        |   226 | validační pravidla a hraniční hodnoty, helpery, české řazení, hledání bez diakritiky, managery, atomický a souběžný zápis do JSON, kontrolu verze |
-| `IntegrationTests` |    34 | celé API přes `WebApplicationFactory` – mimo jiné scénáře z přiložených testovacích dat                                                           |
+| `UnitTests`        |   273 | validační pravidla a hraniční hodnoty, helpery, české řazení, hledání bez diakritiky, managery, atomický a souběžný zápis do JSON, kontrolu verze |
+| `IntegrationTests` |    37 | celé API přes `WebApplicationFactory` – mimo jiné scénáře z přiložených testovacích dat                                                           |
 | `E2ETests`         |     1 | hlavní scénář v reálném prohlížeči (Playwright)                                                                                                   |
 
 Všechny testy procházejí. Unit a integrační testy používají pevně nastavené „dnes“ (3. 12. 2026,
@@ -502,7 +539,9 @@ Kontroly ověřované proti přiloženým datům:
 - obnovení `INV-0036` → `200`,
 - velká sada: 949 aktivních záznamů, 95 stránek.
 
-Testy vždy pracují s **dočasnou kopií** dat, původní soubory se nemění.
+Testy vždy pracují s **dočasnou kopií** dat, původní soubory se nemění. Základní sada pro testy je
+uložená zvlášť v `tests/TestData/zakladni-sada/`, takže testy nezávisí na tom, co uživatel změnil
+v datech běžící aplikace.
 
 ---
 
@@ -519,6 +558,8 @@ Práce probíhá po vrstvách:
 7. Client – popup, validace, konflikt verzí, zrušení a obnova
 8. Bonusy – CSV export, E2E test
 9. Dokončení README
+10. Revize kvality kódu – filtrování, řazení a stránkování přesunuté z Business do repozitáře,
+    sdílená pravidla stavu záznamu, jednotný typ chyb u polí, zjednodušení validace a popupu
 
 ---
 
@@ -534,7 +575,10 @@ Práce probíhá po vrstvách:
   Pokud by aplikaci používali současně lidé v různých časových pásmech, dalším krokem by bylo
   počítat „dnes“ podle časového pásma konkrétního uživatele (posílaného z prohlížeče).
 - **„Dnes“ na klientu podle prohlížeče.** Klientská validace bere dnešní datum z počítače uživatele,
-  server z časového pásma firmy. Kolem půlnoci se mohou krátce lišit – rozhoduje vždy server.
+  server z časového pásma firmy. Pokud má počítač uživatele jiné časové pásmo než firma, mohou se
+  kontroly kolem půlnoci lišit: když je u uživatele ještě „včera“, klient odmítne datum, které je
+  ve firmě už dnešní, a formulář neodešle; v opačném případě klient datum pustí a odmítne ho server.
+  U uživatelů ve stejném časovém pásmu jako firma rozdíl nevzniká.
 - **Poškozený požadavek vrací anglickou hlášku.** Neplatné JSON tělo nebo hodnota nečitelného typu
   (např. text místo čísla) skončí standardní odpovědí ASP.NET `400` s anglickým textem. Klient takový
   požadavek nikdy nepošle, proto se tyto hlášky nepřekládají.
