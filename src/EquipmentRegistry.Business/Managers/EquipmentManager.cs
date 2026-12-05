@@ -5,9 +5,9 @@ using EquipmentRegistry.Business.Time;
 using EquipmentRegistry.Business.Validation;
 using EquipmentRegistry.Common.Constants;
 using EquipmentRegistry.Common.Dto;
-using EquipmentRegistry.Common.Enums;
 using EquipmentRegistry.Common.Helpers;
 using EquipmentRegistry.Common.Results;
+using EquipmentRegistry.Common.Validation;
 using EquipmentRegistry.DataAccess.Entities;
 using EquipmentRegistry.DataAccess.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -173,9 +173,10 @@ public class EquipmentManager(
     private async Task<OperationResult<Equipment>> ApplyUpdateAsync(
         Equipment current, SaveEquipmentRequest request, CancellationToken ct)
     {
-        if (current.IsDeleted)
+        var blocker = EquipmentStateRules.GetEditBlocker(current.IsDeleted);
+        if (blocker is not null)
         {
-            return Rejected(ErrorMessages.DeletedIsReadOnly);
+            return Rejected(blocker);
         }
 
         var validation = await validator.ValidateAsync(request, ct);
@@ -191,14 +192,10 @@ public class EquipmentManager(
 
     private OperationResult<Equipment> ApplyDelete(Equipment current)
     {
-        if (current.IsDeleted)
+        var blocker = EquipmentStateRules.GetDeleteBlocker(current.Status, current.IsDeleted);
+        if (blocker is not null)
         {
-            return Rejected(ErrorMessages.AlreadyDeleted);
-        }
-
-        if (current.Status == EquipmentStatus.Assigned)
-        {
-            return Rejected(ErrorMessages.CannotDeleteAssigned);
+            return Rejected(blocker);
         }
 
         var deleted = current with { IsDeleted = true, DeletedAt = clock.GetNow() };
@@ -208,9 +205,10 @@ public class EquipmentManager(
 
     private static OperationResult<Equipment> ApplyRestore(Equipment current)
     {
-        if (!current.IsDeleted)
+        var blocker = EquipmentStateRules.GetRestoreBlocker(current.IsDeleted);
+        if (blocker is not null)
         {
-            return Rejected(ErrorMessages.CannotRestoreActive);
+            return Rejected(blocker);
         }
 
         var restored = current with { IsDeleted = false, DeletedAt = null };

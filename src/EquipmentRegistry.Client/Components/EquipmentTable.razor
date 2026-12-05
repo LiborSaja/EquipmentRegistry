@@ -179,15 +179,15 @@
             return deletedActions;
         }
 
-        var isAssigned = item.Status == EquipmentStatus.Assigned;
+        var deleteBlocker = EquipmentStateRules.GetDeleteBlocker(item.Status, item.IsDeleted);
         PopupMenuItem[] activeActions =
         [
             new() { Text = "Upravit", OnSelect = () => OnOpen.InvokeAsync(item) },
             new()
             {
                 Text = "Zrušit",
-                LooksDisabled = isAssigned,
-                Title = isAssigned ? ErrorMessages.CannotDeleteAssigned : null,
+                LooksDisabled = deleteBlocker is not null,
+                Title = deleteBlocker,
                 OnSelect = () => OnDelete.InvokeAsync(item)
             }
         ];

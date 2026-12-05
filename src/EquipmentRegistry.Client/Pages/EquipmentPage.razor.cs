@@ -1,9 +1,9 @@
 using EquipmentRegistry.Client.Components;
 using EquipmentRegistry.Client.Models;
 using EquipmentRegistry.Client.Services;
-using EquipmentRegistry.Common.Constants;
 using EquipmentRegistry.Common.Dto;
 using EquipmentRegistry.Common.Enums;
+using EquipmentRegistry.Common.Validation;
 
 namespace EquipmentRegistry.Client.Pages;
 
@@ -250,13 +250,14 @@ public partial class EquipmentPage(EquipmentApiClient equipmentApi, CategoryApiC
         await LoadEquipmentAsync();
     }
 
-    // Assigned equipment cannot be cancelled, so the user learns why right away instead of confirming first.
-    // The server checks the rule again, e.g. when someone else has just assigned the equipment.
+    // When the record cannot be cancelled (e.g. assigned equipment), the user learns why right away instead
+    // of confirming first. The server checks the rule again, e.g. when someone else has just assigned the equipment.
     private void RequestDelete(EquipmentListItemDto item)
     {
-        if (item.Status == EquipmentStatus.Assigned)
+        var blocker = EquipmentStateRules.GetDeleteBlocker(item.Status, item.IsDeleted);
+        if (blocker is not null)
         {
-            _infoMessage = ErrorMessages.CannotDeleteAssigned;
+            _infoMessage = blocker;
             return;
         }
 
