@@ -82,6 +82,13 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi) : IDisposab
     [Parameter]
     public EventCallback OnSaved { get; set; }
 
+    /// <summary>
+    /// Raised whenever the popup closes (also after saving, before <see cref="OnSaved"/>), so the parent
+    /// can unblock the page under the popup.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnClosed { get; set; }
+
     private bool IsReadOnly
     {
         get
@@ -343,8 +350,7 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi) : IDisposab
         if (result.IsSuccess)
         {
             // The popup closes right away, not only after the parent has reloaded the list.
-            Close();
-            StateHasChanged();
+            await CloseAsync();
             await OnSaved.InvokeAsync();
             return;
         }
@@ -362,7 +368,7 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi) : IDisposab
         _editContext?.NotifyValidationStateChanged();
     }
 
-    private void RequestClose()
+    private async Task RequestCloseAsync()
     {
         // A missing record cannot be saved any more, so there is nothing to confirm.
         var hasUnsavedChanges = _phase == ModalPhase.Ready && !IsReadOnly && !IsRecordMissing && _model.IsDirty();
@@ -372,7 +378,7 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi) : IDisposab
             return;
         }
 
-        Close();
+        await CloseAsync();
     }
 
     private void CancelClose()
@@ -380,10 +386,13 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi) : IDisposab
         _isCloseConfirmVisible = false;
     }
 
-    private void Close()
+    private async Task CloseAsync()
     {
         CancelOpening();
         _phase = ModalPhase.Closed;
         _isCloseConfirmVisible = false;
+        StateHasChanged();
+
+        await OnClosed.InvokeAsync();
     }
 }

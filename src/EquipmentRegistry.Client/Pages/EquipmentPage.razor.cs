@@ -30,6 +30,7 @@ public partial class EquipmentPage(EquipmentApiClient equipmentApi, CategoryApiC
     private EquipmentListItemDto? _itemToDelete;
     private string? _infoMessage;
     private bool _isActionRunning;
+    private bool _isModalOpen;
 
     // Assigned by @ref when the page renders for the first time, before the user can click anything.
     private EquipmentModal _equipmentModal = null!;
@@ -43,6 +44,15 @@ public partial class EquipmentPage(EquipmentApiClient equipmentApi, CategoryApiC
                 || _query.CategoryId is not null
                 || _query.Status is not null;
             return hasActiveFilter;
+        }
+    }
+
+    private bool IsBackgroundInert
+    {
+        get
+        {
+            var isBackgroundInert = _isModalOpen || _itemToDelete is not null || _infoMessage is not null;
+            return isBackgroundInert;
         }
     }
 
@@ -232,12 +242,19 @@ public partial class EquipmentPage(EquipmentApiClient equipmentApi, CategoryApiC
 
     private async Task OpenCreateModalAsync()
     {
+        _isModalOpen = true;
         await _equipmentModal.ShowCreateAsync();
     }
 
     private async Task OpenRecordAsync(EquipmentListItemDto item)
     {
+        _isModalOpen = true;
         await _equipmentModal.ShowEditAsync(item.Id);
+    }
+
+    private void HandleModalClosed()
+    {
+        _isModalOpen = false;
     }
 
     private async Task HandleSavedAsync()

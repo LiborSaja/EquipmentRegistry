@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using EquipmentRegistry.Common.Constants;
 using EquipmentRegistry.E2ETests.Infrastructure;
 using Microsoft.Playwright;
@@ -17,6 +18,9 @@ public class MainScenarioTests(AppFixture fixture) : IClassFixture<AppFixture>
     private const string Name = "Testovací monitor";
     private const string EditedName = "Testovací monitor upravený";
     private const string UnsavedName = "Neuložený název";
+
+    // Matches any value, so an assertion checks only whether a boolean attribute (e.g. inert) is present.
+    private static readonly Regex AnyValue = new(".*");
 
     // A maximized browser window on a 1920×1080 screen at 100 %.
     private const int FullHdViewportWidth = 1920;
@@ -281,19 +285,30 @@ public class MainScenarioTests(AppFixture fixture) : IClassFixture<AppFixture>
         await Expect(name).ToHaveValueAsync(EditedName);
         await name.FillAsync(UnsavedName);
 
+        // Neither the mouse nor Tab may reach the page under the popup, so no background action
+        // (e.g. opening another record) can replace the unsaved form.
+        var pageContent = page.Locator(".equipment-page-content");
+        await Expect(pageContent).ToHaveAttributeAsync("inert", AnyValue);
+
         await dialog.GetByRole(AriaRole.Button, new() { Name = "Storno" }).ClickAsync();
         var confirm = page.GetByRole(AriaRole.Alertdialog, new() { Name = "Neuložené změny" });
         await Expect(confirm).ToBeVisibleAsync();
 
+        // The same for the form under the close confirmation. Located by CSS: an inert element is not in the accessibility tree.
+        var popup = page.Locator("[aria-labelledby='equipment-modal-title']");
+        await Expect(popup).ToHaveAttributeAsync("inert", AnyValue);
+
         // Going back keeps the popup with the unsaved value.
         await confirm.GetByRole(AriaRole.Button, new() { Name = "Pokračovat v úpravách" }).ClickAsync();
         await Expect(confirm).ToBeHiddenAsync();
+        await Expect(popup).Not.ToHaveAttributeAsync("inert", AnyValue);
         await Expect(name).ToHaveValueAsync(UnsavedName);
 
         await dialog.GetByRole(AriaRole.Button, new() { Name = "Storno" }).ClickAsync();
         await confirm.GetByRole(AriaRole.Button, new() { Name = "Zavřít bez uložení" }).ClickAsync();
 
         await Expect(dialog).ToBeHiddenAsync();
+        await Expect(pageContent).Not.ToHaveAttributeAsync("inert", AnyValue);
         await Expect(GetRow(page)).ToContainTextAsync(EditedName);
     }
 

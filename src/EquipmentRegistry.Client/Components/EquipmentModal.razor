@@ -2,14 +2,16 @@
 @if (_phase != ModalPhase.Closed)
 {
     <div class="modal-backdrop show"></div>
-    <div class="modal show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="equipment-modal-title">
+    @* While the close confirmation is shown, the form under it must not be reachable with Tab. *@
+    <div class="modal show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="equipment-modal-title"
+         inert="@_isCloseConfirmVisible">
         @* Scrollable: when the content does not fit (a long note), only the body scrolls and the buttons stay visible. *@
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
                     <h2 id="equipment-modal-title" class="modal-title fs-5">@GetTitle()</h2>
                     <button type="button" class="btn-close" aria-label="Zavřít" disabled="@IsSaving"
-                            @onclick="RequestClose"></button>
+                            @onclick="RequestCloseAsync"></button>
                 </div>
 
                 @if (_phase == ModalPhase.Loading)
@@ -24,7 +26,7 @@
                         <div class="alert alert-danger mb-0" role="alert">@_errorMessage</div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" @onclick="Close">Zavřít</button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseAsync">Zavřít</button>
                     </div>
                 }
                 else
@@ -172,12 +174,12 @@
                         <div class="modal-footer">
                             @if (IsReadOnly || IsRecordMissing)
                             {
-                                <button type="button" class="btn btn-outline-secondary" @onclick="Close">Zavřít</button>
+                                <button type="button" class="btn btn-outline-secondary" @onclick="CloseAsync">Zavřít</button>
                             }
                             else
                             {
                                 <button type="button" class="btn btn-outline-secondary" disabled="@IsSaving"
-                                        @onclick="RequestClose">
+                                        @onclick="RequestCloseAsync">
                                     Storno
                                 </button>
                                 <button type="submit" class="btn btn-primary" disabled="@IsSaving">
@@ -201,6 +203,6 @@
                    ConfirmText="Zavřít bez uložení"
                    CancelText="Pokračovat v úpravách"
                    ConfirmButtonClass="btn-danger"
-                   OnConfirm="Close"
+                   OnConfirm="CloseAsync"
                    OnCancel="CancelClose" />
 }
