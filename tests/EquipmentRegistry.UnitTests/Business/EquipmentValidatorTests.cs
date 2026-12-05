@@ -1,3 +1,4 @@
+using EquipmentRegistry.Business.Validation;
 using EquipmentRegistry.Common.Constants;
 using EquipmentRegistry.Common.Dto;
 using EquipmentRegistry.Common.Enums;
@@ -8,25 +9,27 @@ namespace EquipmentRegistry.UnitTests.Business;
 public class EquipmentValidatorTests
 {
     [Fact]
-    public async Task ValidateAsync_ValidRequest_ReturnsNull()
+    public async Task ValidateAsync_ValidRequest_ReturnsValidValues()
     {
         using var context = await BusinessTestContext.CreateAsync();
 
-        var error = await context.Validator.ValidateAsync(CreateValidRequest(), CancellationToken.None);
+        var result = await context.Validator.ValidateAsync(CreateValidRequest(), CancellationToken.None);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
+        Assert.Equal("INV-0500", result.Value.InventoryNumber);
+        Assert.Equal(BusinessTestContext.NotebookCategoryId, result.Value.CategoryId);
     }
 
     [Fact]
-    public async Task ValidateAsync_PurchaseDateToday_ReturnsNull()
+    public async Task ValidateAsync_PurchaseDateToday_ReturnsValidValues()
     {
         using var context = await BusinessTestContext.CreateAsync();
         var request = CreateValidRequest();
         request.PurchaseDate = new DateOnly(2026, 12, 3);
 
-        var error = await context.Validator.ValidateAsync(request, CancellationToken.None);
+        var result = await context.Validator.ValidateAsync(request, CancellationToken.None);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
@@ -36,9 +39,9 @@ public class EquipmentValidatorTests
         var request = CreateValidRequest();
         request.PurchaseDate = new DateOnly(2026, 12, 4);
 
-        var error = await context.Validator.ValidateAsync(request, CancellationToken.None);
+        var result = await context.Validator.ValidateAsync(request, CancellationToken.None);
 
-        AssertFieldError(error, FieldNames.PurchaseDate, ErrorMessages.PurchaseDateInFuture);
+        AssertFieldError(result, FieldNames.PurchaseDate, ErrorMessages.PurchaseDateInFuture);
     }
 
     [Fact]
@@ -49,9 +52,9 @@ public class EquipmentValidatorTests
         var request = CreateValidRequest();
         request.PurchaseDate = new DateOnly(2026, 12, 4);
 
-        var error = await context.Validator.ValidateAsync(request, CancellationToken.None);
+        var result = await context.Validator.ValidateAsync(request, CancellationToken.None);
 
-        Assert.Null(error);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
@@ -61,9 +64,26 @@ public class EquipmentValidatorTests
         var request = CreateValidRequest();
         request.CategoryId = Guid.NewGuid();
 
-        var error = await context.Validator.ValidateAsync(request, CancellationToken.None);
+        var result = await context.Validator.ValidateAsync(request, CancellationToken.None);
 
-        AssertFieldError(error, FieldNames.CategoryId, ErrorMessages.CategoryNotFound);
+        AssertFieldError(result, FieldNames.CategoryId, ErrorMessages.CategoryNotFound);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_TextsWithWhitespace_ReturnsNormalizedValues()
+    {
+        using var context = await BusinessTestContext.CreateAsync();
+        var request = CreateValidRequest();
+        request.InventoryNumber = " INV-0500 ";
+        request.Name = "  Notebook  ";
+        request.Note = "   ";
+
+        var result = await context.Validator.ValidateAsync(request, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("INV-0500", result.Value.InventoryNumber);
+        Assert.Equal("Notebook", result.Value.Name);
+        Assert.Null(result.Value.Note);
     }
 
     [Fact]
@@ -73,10 +93,10 @@ public class EquipmentValidatorTests
         var request = CreateValidRequest();
         request.CategoryId = null;
 
-        var error = await context.Validator.ValidateAsync(request, CancellationToken.None);
+        var result = await context.Validator.ValidateAsync(request, CancellationToken.None);
 
-        AssertFieldError(error, FieldNames.CategoryId, ErrorMessages.CategoryRequired);
-        Assert.Single(error!.FieldErrors[FieldNames.CategoryId]);
+        AssertFieldError(result, FieldNames.CategoryId, ErrorMessages.CategoryRequired);
+        Assert.Single(result.Error!.FieldErrors[FieldNames.CategoryId]);
     }
 
     private static SaveEquipmentRequest CreateValidRequest()
@@ -93,9 +113,11 @@ public class EquipmentValidatorTests
         return request;
     }
 
-    private static void AssertFieldError(OperationError? error, string expectedField, string expectedMessage)
+    private static void AssertFieldError(
+        OperationResult<ValidEquipmentValues> result, string expectedField, string expectedMessage)
     {
-        Assert.NotNull(error);
+        Assert.False(result.IsSuccess);
+        var error = result.Error;
         Assert.Equal(ErrorType.Validation, error.Type);
         var messages = Assert.Contains(expectedField, error.FieldErrors);
         Assert.Contains(expectedMessage, messages);

@@ -1,3 +1,4 @@
+using EquipmentRegistry.Business.Validation;
 using EquipmentRegistry.Common.Dto;
 using EquipmentRegistry.DataAccess.Entities;
 using EquipmentRegistry.DataAccess.Interfaces;
@@ -5,8 +6,7 @@ using EquipmentRegistry.DataAccess.Interfaces;
 namespace EquipmentRegistry.Business.Mapping;
 
 /// <summary>
-/// Converts between entities and DTOs. Values from a request are normalized the same way the field
-/// rules check them (trimmed, empty text stored as null).
+/// Converts between entities, DTOs and validated values.
 /// </summary>
 public static class EquipmentMapper
 {
@@ -76,39 +76,37 @@ public static class EquipmentMapper
     }
 
     /// <summary>
-    /// Creates a new active record from a request. The repository assigns its Id and version.
+    /// Creates a new active record from validated values. The repository assigns its Id and version.
     /// </summary>
-    /// <param name="request">A request that already passed validation.</param>
+    /// <param name="values">Values that passed validation.</param>
     /// <returns>The new record.</returns>
-    public static Equipment ToNewEntity(SaveEquipmentRequest request)
+    public static Equipment ToNewEntity(ValidEquipmentValues values)
     {
-        var equipment = ApplyRequest(new Equipment(), request);
+        var equipment = ApplyValues(new Equipment(), values);
         return equipment;
     }
 
     /// <summary>
-    /// Returns a copy of the record with the values from the request. Id, the cancellation state and
+    /// Returns a copy of the record with the validated values. Id, the cancellation state and
     /// the version are kept – they are never changed by the edited values.
     /// </summary>
     /// <param name="equipment">The current record.</param>
-    /// <param name="request">A request that already passed validation.</param>
+    /// <param name="values">Values that passed validation.</param>
     /// <returns>The changed copy of the record.</returns>
-    public static Equipment ApplyRequest(Equipment equipment, SaveEquipmentRequest request)
+    public static Equipment ApplyValues(Equipment equipment, ValidEquipmentValues values)
     {
-        // The required values are not null here, because the request passed validation.
-        var normalized = request.Normalized();
         var changed = equipment with
         {
-            InventoryNumber = normalized.InventoryNumber!,
-            Name = normalized.Name!,
-            CategoryId = normalized.CategoryId!.Value,
-            Status = normalized.Status!.Value,
-            AssignedTo = normalized.AssignedTo,
-            AssignedDate = normalized.AssignedDate,
-            PurchaseDate = normalized.PurchaseDate!.Value,
-            PurchasePrice = normalized.PurchasePrice!.Value,
-            WarrantyUntil = normalized.WarrantyUntil,
-            Note = normalized.Note
+            InventoryNumber = values.InventoryNumber,
+            Name = values.Name,
+            CategoryId = values.CategoryId,
+            Status = values.Status,
+            AssignedTo = values.AssignedTo,
+            AssignedDate = values.AssignedDate,
+            PurchaseDate = values.PurchaseDate,
+            PurchasePrice = values.PurchasePrice,
+            WarrantyUntil = values.WarrantyUntil,
+            Note = values.Note
         };
         return changed;
     }

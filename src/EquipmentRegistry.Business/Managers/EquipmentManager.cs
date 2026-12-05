@@ -88,13 +88,13 @@ public class EquipmentManager(
     /// <inheritdoc />
     public async Task<OperationResult<EquipmentDetailDto>> CreateAsync(SaveEquipmentRequest request, CancellationToken ct)
     {
-        var validationError = await validator.ValidateAsync(request, ct);
-        if (validationError is not null)
+        var validation = await validator.ValidateAsync(request, ct);
+        if (!validation.IsSuccess)
         {
-            return OperationResult<EquipmentDetailDto>.Failure(validationError);
+            return OperationResult<EquipmentDetailDto>.Failure(validation.Error);
         }
 
-        var equipment = EquipmentMapper.ToNewEntity(request) with { UpdatedAt = clock.GetNow() };
+        var equipment = EquipmentMapper.ToNewEntity(validation.Value) with { UpdatedAt = clock.GetNow() };
         var writeResult = await equipmentRepository.AddAsync(equipment, ct);
         if (!writeResult.IsSuccess)
         {
@@ -178,13 +178,13 @@ public class EquipmentManager(
             return Rejected(ErrorMessages.DeletedIsReadOnly);
         }
 
-        var validationError = await validator.ValidateAsync(request, ct);
-        if (validationError is not null)
+        var validation = await validator.ValidateAsync(request, ct);
+        if (!validation.IsSuccess)
         {
-            return OperationResult<Equipment>.Failure(validationError);
+            return OperationResult<Equipment>.Failure(validation.Error);
         }
 
-        var updated = EquipmentMapper.ApplyRequest(current, request);
+        var updated = EquipmentMapper.ApplyValues(current, validation.Value);
         var result = OperationResult<Equipment>.Success(updated);
         return result;
     }

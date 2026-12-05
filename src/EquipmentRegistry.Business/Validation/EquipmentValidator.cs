@@ -19,27 +19,61 @@ public class EquipmentValidator(ICategoryRepository categoryRepository, Business
     /// </summary>
     /// <param name="request">The values to check.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>A validation error with errors per field, or null when the request is valid.</returns>
-    public async Task<OperationError?> ValidateAsync(SaveEquipmentRequest request, CancellationToken ct)
+    /// <returns>The normalized values with all required values present, or a validation error with errors per field.</returns>
+    public async Task<OperationResult<ValidEquipmentValues>> ValidateAsync(SaveEquipmentRequest request, CancellationToken ct)
     {
-        var fieldErrors = EquipmentFieldRules.Validate(request, clock.GetToday());
+        var normalized = request.Normalized();
+        var fieldErrors = EquipmentFieldRules.Validate(normalized, clock.GetToday());
 
         // A missing category is already reported by the field rules.
-        if (request.CategoryId is not null && request.CategoryId != Guid.Empty)
+        if (!fieldErrors.ContainsKey(FieldNames.CategoryId) && normalized.CategoryId is Guid categoryId)
         {
-            var categoryExists = await categoryRepository.ExistsAsync(request.CategoryId.Value, ct);
+            var categoryExists = await categoryRepository.ExistsAsync(categoryId, ct);
             if (!categoryExists)
             {
                 fieldErrors.AddError(FieldNames.CategoryId, ErrorMessages.CategoryNotFound);
             }
         }
 
-        if (fieldErrors.Count == 0)
+        if (fieldErrors.Count > 0)
         {
-            return null;
+            return OperationResult<ValidEquipmentValues>.Failure(OperationError.Validation(fieldErrors));
         }
 
-        var error = OperationError.Validation(fieldErrors);
-        return error;
+        var values = ToValidValues(normalized);
+        var result = OperationResult<ValidEquipmentValues>.Success(values);
+        return result;
+    }
+
+    // The field rules passed, so every required value is present; the pattern only proves it to the compiler.
+    private static ValidEquipmentValues ToValidValues(SaveEquipmentRequest normalized)
+    {
+        if (normalized is not
+            {
+                InventoryNumber: { } inventoryNumber,
+                Name: { } name,
+                CategoryId: { } categoryId,
+                Status: { } status,
+                PurchaseDate: { } purchaseDate,
+                PurchasePrice: { } purchasePrice
+            })
+        {
+            throw new InvalidOperationException("A request that passed the field rules is missing a required value.");
+        }
+
+        var values = new ValidEquipmentValues
+        {
+            InventoryNumber = inventoryNumber,
+            Name = name,
+            CategoryId = categoryId,
+            Status = status,
+            AssignedTo = normalized.AssignedTo,
+            AssignedDate = normalized.AssignedDate,
+            PurchaseDate = purchaseDate,
+            PurchasePrice = purchasePrice,
+            WarrantyUntil = normalized.WarrantyUntil,
+            Note = normalized.Note
+        };
+        return values;
     }
 }
