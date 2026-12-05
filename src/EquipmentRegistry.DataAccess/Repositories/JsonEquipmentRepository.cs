@@ -1,6 +1,9 @@
+using EquipmentRegistry.Common.Dto;
+using EquipmentRegistry.Common.Helpers;
 using EquipmentRegistry.DataAccess.Entities;
 using EquipmentRegistry.DataAccess.Interfaces;
 using EquipmentRegistry.DataAccess.Options;
+using EquipmentRegistry.DataAccess.Queries;
 using EquipmentRegistry.DataAccess.Storage;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -20,6 +23,7 @@ namespace EquipmentRegistry.DataAccess.Repositories;
 /// </remarks>
 public class JsonEquipmentRepository(
     JsonFileStore fileStore,
+    ICategoryRepository categoryRepository,
     IOptions<StorageOptions> options,
     TimeProvider timeProvider,
     ILogger<JsonEquipmentRepository> logger) : IEquipmentRepository
@@ -63,18 +67,36 @@ public class JsonEquipmentRepository(
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Equipment>> GetAllAsync(CancellationToken ct)
+    public async Task<EquipmentSearchResult> SearchAsync(EquipmentQuery query, int skip, int take, CancellationToken ct)
     {
-        await _lock.WaitAsync(ct);
-        try
+        var matching = await FindMatchingAsync(query, ct);
+
+        var result = new EquipmentSearchResult
         {
-            var items = GetLoadedItems().AsReadOnly();
-            return items;
-        }
-        finally
-        {
-            _lock.Release();
-        }
+            Items = [.. matching.Skip(skip).Take(take)],
+            TotalCount = matching.Count
+        };
+        return result;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<EquipmentRow>> SearchAllAsync(EquipmentQuery query, CancellationToken ct)
+    {
+        var matching = await FindMatchingAsync(query, ct);
+        return matching;
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> GetHighestInventoryNumberAsync(CancellationToken ct)
+    {
+        var items = await GetItemsAsync(ct);
+
+        // The format has a fixed length, so the ordinal maximum is the highest number.
+        var highest = items
+            .Select(item => item.InventoryNumber)
+            .Where(InventoryNumberHelper.IsValidFormat)
+            .Max(StringComparer.Ordinal);
+        return highest;
     }
 
     /// <inheritdoc />
@@ -169,6 +191,31 @@ public class JsonEquipmentRepository(
 
             var result = RepositoryWriteResult.Success(stored);
             return result;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private async Task<IReadOnlyList<EquipmentRow>> FindMatchingAsync(EquipmentQuery query, CancellationToken ct)
+    {
+        var items = await GetItemsAsync(ct);
+        var categories = await categoryRepository.GetAllAsync(ct);
+        var categoryNames = categories.ToDictionary(category => category.Id, category => category.Name);
+
+        var rows = items.Select(item => new EquipmentRow(item, categoryNames.GetValueOrDefault(item.CategoryId, string.Empty)));
+        var matching = EquipmentQueryBuilder.Apply(rows, query);
+        return matching;
+    }
+
+    private async Task<IReadOnlyList<Equipment>> GetItemsAsync(CancellationToken ct)
+    {
+        await _lock.WaitAsync(ct);
+        try
+        {
+            var items = GetLoadedItems().AsReadOnly();
+            return items;
         }
         finally
         {

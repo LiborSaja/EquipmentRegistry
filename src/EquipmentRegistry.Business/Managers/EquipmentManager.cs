@@ -26,7 +26,6 @@ namespace EquipmentRegistry.Business.Managers;
 /// </remarks>
 public class EquipmentManager(
     IEquipmentRepository equipmentRepository,
-    ICategoryRepository categoryRepository,
     EquipmentValidator validator,
     BusinessClock clock,
     ILogger<EquipmentManager> logger) : IEquipmentManager
@@ -34,30 +33,16 @@ public class EquipmentManager(
     /// <inheritdoc />
     public async Task<PagedResult<EquipmentListItemDto>> GetListAsync(EquipmentQuery query, CancellationToken ct)
     {
-        var items = await equipmentRepository.GetAllAsync(ct);
-        var categories = await categoryRepository.GetAllAsync(ct);
-        var categoryNames = categories.ToDictionary(category => category.Id, category => category.Name);
+        var page = Paging.NormalizePage(query.Page);
+        var pageSize = Paging.NormalizePageSize(query.PageSize);
+        var skip = Paging.GetSkip(page, pageSize);
 
-        var matching = EquipmentQueryBuilder.Apply(items, categoryNames, query);
-
-        var page = EquipmentQueryBuilder.NormalizePage(query.Page);
-        var pageSize = EquipmentQueryBuilder.NormalizePageSize(query.PageSize);
-        // long, because a huge page number multiplied by the page size would overflow int.
-        var skip = (long)(page - 1) * pageSize;
-
-        List<EquipmentListItemDto> pageItems = [];
-        if (skip < matching.Count)
-        {
-            pageItems = [.. matching
-                .Skip((int)skip)
-                .Take(pageSize)
-                .Select(item => EquipmentMapper.ToListItemDto(item, categoryNames.GetValueOrDefault(item.CategoryId, string.Empty)))];
-        }
+        var found = await equipmentRepository.SearchAsync(query, skip, pageSize, ct);
 
         var result = new PagedResult<EquipmentListItemDto>
         {
-            Items = pageItems,
-            TotalCount = matching.Count,
+            Items = [.. found.Items.Select(EquipmentMapper.ToListItemDto)],
+            TotalCount = found.TotalCount,
             Page = page,
             PageSize = pageSize
         };
@@ -80,15 +65,12 @@ public class EquipmentManager(
     /// <inheritdoc />
     public async Task<NextInventoryNumberDto> GetNextInventoryNumberAsync(CancellationToken ct)
     {
-        var items = await equipmentRepository.GetAllAsync(ct);
+        var highestInventoryNumber = await equipmentRepository.GetHighestInventoryNumberAsync(ct);
 
         var highestNumber = 0;
-        foreach (var item in items)
+        if (InventoryNumberHelper.TryParseNumber(highestInventoryNumber, out var number))
         {
-            if (InventoryNumberHelper.TryParseNumber(item.InventoryNumber, out var number) && number > highestNumber)
-            {
-                highestNumber = number;
-            }
+            highestNumber = number;
         }
 
         // Gaps below the highest number are not searched: the suggestion stays predictable

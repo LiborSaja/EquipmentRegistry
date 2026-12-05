@@ -37,10 +37,9 @@ internal sealed class BusinessTestContext : IDisposable
         TimeProvider = new FakeTimeProvider(Now);
         Clock = CreateClock(TimeProvider);
         Validator = new EquipmentValidator(categoryRepository, Clock);
-        EquipmentManager = new EquipmentManager(
-            equipmentRepository, categoryRepository, Validator, Clock, NullLogger<EquipmentManager>.Instance);
+        EquipmentManager = new EquipmentManager(equipmentRepository, Validator, Clock, NullLogger<EquipmentManager>.Instance);
         CategoryManager = new CategoryManager(categoryRepository);
-        ExportManager = new EquipmentExportManager(equipmentRepository, categoryRepository, Clock);
+        ExportManager = new EquipmentExportManager(equipmentRepository, Clock);
     }
 
     public JsonEquipmentRepository EquipmentRepository { get; }
@@ -73,9 +72,10 @@ internal sealed class BusinessTestContext : IDisposable
 
     private static async Task<BusinessTestContext> CreateAsync(TestDataDirectory directory)
     {
-        var equipmentRepository = await directory.CreateLoadedEquipmentRepositoryAsync();
         var categoryRepository = directory.CreateCategoryRepository();
         await categoryRepository.LoadAsync(CancellationToken.None);
+        var equipmentRepository = directory.CreateEquipmentRepository(categoryRepository);
+        await equipmentRepository.LoadAsync(CancellationToken.None);
 
         var context = new BusinessTestContext(directory, equipmentRepository, categoryRepository);
         return context;
@@ -86,13 +86,6 @@ internal sealed class BusinessTestContext : IDisposable
         var options = Options.Create(new BusinessOptions());
         var clock = new BusinessClock(timeProvider, options);
         return clock;
-    }
-
-    public async Task<Dictionary<Guid, string>> GetCategoryNamesAsync()
-    {
-        var categories = await CategoryRepository.GetAllAsync(CancellationToken.None);
-        var categoryNames = categories.ToDictionary(category => category.Id, category => category.Name);
-        return categoryNames;
     }
 
     public void Dispose()

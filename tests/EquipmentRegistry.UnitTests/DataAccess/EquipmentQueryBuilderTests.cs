@@ -1,13 +1,17 @@
-using EquipmentRegistry.Business.Queries;
-using EquipmentRegistry.Common.Constants;
 using EquipmentRegistry.Common.Dto;
 using EquipmentRegistry.Common.Enums;
 using EquipmentRegistry.DataAccess.Entities;
+using EquipmentRegistry.DataAccess.Interfaces;
+using EquipmentRegistry.DataAccess.Queries;
+using EquipmentRegistry.DataAccess.Storage;
+using Microsoft.Extensions.Logging.Abstractions;
 
-namespace EquipmentRegistry.UnitTests.Business;
+namespace EquipmentRegistry.UnitTests.DataAccess;
 
 public class EquipmentQueryBuilderTests
 {
+    private static readonly Guid MonitorCategoryId = Guid.Parse("6f1f6d0c-1b1e-4c55-9a0a-000000000002");
+
     [Fact]
     public async Task Apply_DefaultQuery_ReturnsActiveRecordsSortedByInventoryNumber()
     {
@@ -68,10 +72,10 @@ public class EquipmentQueryBuilderTests
     [Fact]
     public async Task Apply_FilterByCategory_ReturnsOnlyThatCategory()
     {
-        var result = await ApplyAsync(new EquipmentQuery { CategoryId = BusinessTestContext.MonitorCategoryId });
+        var result = await ApplyAsync(new EquipmentQuery { CategoryId = MonitorCategoryId });
 
         Assert.Equal(8, result.Count);
-        Assert.All(result, item => Assert.Equal(BusinessTestContext.MonitorCategoryId, item.CategoryId));
+        Assert.All(result, item => Assert.Equal(MonitorCategoryId, item.CategoryId));
     }
 
     [Fact]
@@ -89,7 +93,7 @@ public class EquipmentQueryBuilderTests
         var query = new EquipmentQuery
         {
             Search = "dell",
-            CategoryId = BusinessTestContext.MonitorCategoryId,
+            CategoryId = MonitorCategoryId,
             Status = EquipmentStatus.InStock
         };
 
@@ -162,17 +166,13 @@ public class EquipmentQueryBuilderTests
     [Fact]
     public async Task Apply_SortByCategory_UsesDisplayedCategoryNameInCzechOrder()
     {
-        using var context = await BusinessTestContext.CreateAsync();
-        var categoryNames = await context.GetCategoryNamesAsync();
-        var items = await context.EquipmentRepository.GetAllAsync(CancellationToken.None);
+        var result = await ApplyToRowsAsync(new EquipmentQuery { SortBy = EquipmentSortColumn.Category });
 
-        var result = EquipmentQueryBuilder.Apply(items, categoryNames, new EquipmentQuery { SortBy = EquipmentSortColumn.Category });
-
-        var categoryOrder = result.Select(item => categoryNames[item.CategoryId]).Distinct().ToArray();
+        var categoryOrder = result.Select(row => row.CategoryName).Distinct().ToArray();
         Assert.Equal(
             ["Čtečka", "Dokovací stanice", "Chytré hodinky", "Mobilní telefon", "Monitor", "Notebook", "Příslušenství", "Tablet"],
             categoryOrder);
-        Assert.Equal(["INV-0014", "INV-0015", "INV-0030"], result.Skip(1).Take(3).Select(item => item.InventoryNumber));
+        Assert.Equal(["INV-0014", "INV-0015", "INV-0030"], result.Skip(1).Take(3).Select(row => row.Equipment.InventoryNumber));
     }
 
     [Fact]
@@ -217,39 +217,25 @@ public class EquipmentQueryBuilderTests
         Assert.Equal("INV-0003", result[17].InventoryNumber);
     }
 
-    [Theory]
-    [InlineData(1, 1)]
-    [InlineData(4, 4)]
-    [InlineData(0, 1)]
-    [InlineData(-5, 1)]
-    public void NormalizePage_Value_ReturnsValidPage(int page, int expected)
-    {
-        var result = EquipmentQueryBuilder.NormalizePage(page);
-
-        Assert.Equal(expected, result);
-    }
-
-    [Theory]
-    [InlineData(10, 10)]
-    [InlineData(1, 1)]
-    [InlineData(EquipmentLimits.MaxPageSize, EquipmentLimits.MaxPageSize)]
-    [InlineData(0, EquipmentLimits.DefaultPageSize)]
-    [InlineData(-1, EquipmentLimits.DefaultPageSize)]
-    [InlineData(1000, EquipmentLimits.MaxPageSize)]
-    public void NormalizePageSize_Value_ReturnsValidPageSize(int pageSize, int expected)
-    {
-        var result = EquipmentQueryBuilder.NormalizePageSize(pageSize);
-
-        Assert.Equal(expected, result);
-    }
-
     private static async Task<IReadOnlyList<Equipment>> ApplyAsync(EquipmentQuery query)
     {
-        using var context = await BusinessTestContext.CreateAsync();
-        var categoryNames = await context.GetCategoryNamesAsync();
-        var items = await context.EquipmentRepository.GetAllAsync(CancellationToken.None);
+        var rows = await ApplyToRowsAsync(query);
+        var result = rows.Select(row => row.Equipment).ToList();
+        return result;
+    }
 
-        var result = EquipmentQueryBuilder.Apply(items, categoryNames, query);
+    // The base data set with category names, built the same way as the repository builds its rows.
+    private static async Task<IReadOnlyList<EquipmentRow>> ApplyToRowsAsync(EquipmentQuery query)
+    {
+        var fileStore = new JsonFileStore(NullLogger<JsonFileStore>.Instance);
+        var items = await fileStore.ReadAsync<List<Equipment>>(
+            Path.Combine(TestDataDirectory.BaseDataPath, "equipment.json"), CancellationToken.None);
+        var categories = await fileStore.ReadAsync<List<Category>>(
+            Path.Combine(TestDataDirectory.BaseDataPath, "categories.json"), CancellationToken.None);
+        var categoryNames = categories!.ToDictionary(category => category.Id, category => category.Name);
+        var rows = items!.Select(item => new EquipmentRow(item, categoryNames[item.CategoryId]));
+
+        var result = EquipmentQueryBuilder.Apply(rows, query);
         return result;
     }
 }

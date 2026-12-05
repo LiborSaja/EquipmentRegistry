@@ -1,4 +1,5 @@
 using System.Text.Json;
+using EquipmentRegistry.Common.Dto;
 using EquipmentRegistry.Common.Enums;
 using EquipmentRegistry.DataAccess.Entities;
 using EquipmentRegistry.DataAccess.Interfaces;
@@ -20,7 +21,7 @@ public class JsonEquipmentRepositoryTests
         using var directory = TestDataDirectory.CreateWithBaseData();
         var repository = await directory.CreateLoadedEquipmentRepositoryAsync();
 
-        var items = await repository.GetAllAsync(CancellationToken.None);
+        var items = await repository.GetAllRecordsAsync();
 
         Assert.Equal(40, items.Count);
         Assert.Equal(3, items.Count(item => item.IsDeleted));
@@ -52,7 +53,7 @@ public class JsonEquipmentRepositoryTests
         using var directory = TestDataDirectory.CreateEmpty();
         var repository = await directory.CreateLoadedEquipmentRepositoryAsync();
 
-        var itemsBefore = await repository.GetAllAsync(CancellationToken.None);
+        var itemsBefore = await repository.GetAllRecordsAsync();
         var result = await repository.AddAsync(CreateEquipment("INV-0500"), CancellationToken.None);
 
         Assert.Empty(itemsBefore);
@@ -69,18 +70,81 @@ public class JsonEquipmentRepositoryTests
 
         var repository = await directory.CreateLoadedEquipmentRepositoryAsync();
 
-        var items = await repository.GetAllAsync(CancellationToken.None);
+        var items = await repository.GetAllRecordsAsync();
         Assert.False(File.Exists(tempPath));
         Assert.Equal(40, items.Count);
     }
 
     [Fact]
-    public async Task GetAllAsync_NotLoaded_ThrowsInvalidOperationException()
+    public async Task SearchAllAsync_NotLoaded_ThrowsInvalidOperationException()
     {
         using var directory = TestDataDirectory.CreateWithBaseData();
-        var repository = directory.CreateEquipmentRepository();
+        var repository = directory.CreateEquipmentRepository(directory.CreateCategoryRepository());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => repository.GetAllAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => repository.SearchAllAsync(new EquipmentQuery(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task SearchAsync_SecondPage_ReturnsThatPageWithCategoryNamesAndTotalCount()
+    {
+        using var directory = TestDataDirectory.CreateWithBaseData();
+        var repository = await directory.CreateLoadedEquipmentRepositoryAsync();
+
+        var result = await repository.SearchAsync(new EquipmentQuery(), skip: 10, take: 10, CancellationToken.None);
+
+        Assert.Equal(37, result.TotalCount);
+        Assert.Equal(10, result.Items.Count);
+        Assert.Equal("INV-0011", result.Items[0].Equipment.InventoryNumber);
+        Assert.All(result.Items, row => Assert.False(string.IsNullOrEmpty(row.CategoryName)));
+    }
+
+    [Fact]
+    public async Task SearchAsync_SkipBeyondLastRecord_ReturnsNoItemsWithRealTotalCount()
+    {
+        using var directory = TestDataDirectory.CreateWithBaseData();
+        var repository = await directory.CreateLoadedEquipmentRepositoryAsync();
+
+        var result = await repository.SearchAsync(new EquipmentQuery(), skip: int.MaxValue, take: 10, CancellationToken.None);
+
+        Assert.Empty(result.Items);
+        Assert.Equal(37, result.TotalCount);
+    }
+
+    [Fact]
+    public async Task SearchAllAsync_UnknownCategory_ReturnsEmptyCategoryName()
+    {
+        using var directory = TestDataDirectory.CreateWithBaseData();
+        var repository = await directory.CreateLoadedEquipmentRepositoryAsync();
+        var added = await repository.AddAsync(CreateEquipment("INV-0500") with { CategoryId = Guid.NewGuid() }, CancellationToken.None);
+
+        var rows = await repository.SearchAllAsync(new EquipmentQuery { Search = "INV-0500" }, CancellationToken.None);
+
+        var row = Assert.Single(rows);
+        Assert.Equal(added.Equipment!.Id, row.Equipment.Id);
+        Assert.Equal(string.Empty, row.CategoryName);
+    }
+
+    [Fact]
+    public async Task GetHighestInventoryNumberAsync_BaseDataSet_IncludesDeletedRecords()
+    {
+        using var directory = TestDataDirectory.CreateWithBaseData();
+        var repository = await directory.CreateLoadedEquipmentRepositoryAsync();
+
+        var highest = await repository.GetHighestInventoryNumberAsync(CancellationToken.None);
+
+        Assert.Equal("INV-0900", highest);
+    }
+
+    [Fact]
+    public async Task GetHighestInventoryNumberAsync_NoRecords_ReturnsNull()
+    {
+        using var directory = TestDataDirectory.CreateEmpty();
+        var repository = await directory.CreateLoadedEquipmentRepositoryAsync();
+
+        var highest = await repository.GetHighestInventoryNumberAsync(CancellationToken.None);
+
+        Assert.Null(highest);
     }
 
     [Fact]
@@ -120,7 +184,7 @@ public class JsonEquipmentRepositoryTests
         Assert.NotEqual(Guid.Empty, result.Equipment.Id);
         Assert.Equal(1, result.Equipment.Version);
         Assert.Equal(TestDataDirectory.Now, result.Equipment.UpdatedAt);
-        Assert.Equal(41, (await repository.GetAllAsync(CancellationToken.None)).Count);
+        Assert.Equal(41, (await repository.GetAllRecordsAsync()).Count);
 
         var reloaded = await directory.CreateLoadedEquipmentRepositoryAsync();
         Assert.Equal(result.Equipment, await reloaded.GetByIdAsync(result.Equipment.Id, CancellationToken.None));
@@ -138,7 +202,7 @@ public class JsonEquipmentRepositoryTests
 
         Assert.Equal(RepositoryWriteStatus.DuplicateInventoryNumber, result.Status);
         Assert.Null(result.Equipment);
-        Assert.Equal(40, (await repository.GetAllAsync(CancellationToken.None)).Count);
+        Assert.Equal(40, (await repository.GetAllRecordsAsync()).Count);
     }
 
     [Fact]

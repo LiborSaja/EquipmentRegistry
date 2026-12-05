@@ -9,14 +9,14 @@ public class StorageInitializerTests
     public async Task StartAsync_BaseDataSet_LoadsBothRepositories()
     {
         using var directory = TestDataDirectory.CreateWithBaseData();
-        var equipmentRepository = directory.CreateEquipmentRepository();
         var categoryRepository = directory.CreateCategoryRepository();
+        var equipmentRepository = directory.CreateEquipmentRepository(categoryRepository);
         var initializer = new StorageInitializer(
             directory.CreateOptions(), equipmentRepository, categoryRepository, NullLogger<StorageInitializer>.Instance);
 
         await initializer.StartAsync(CancellationToken.None);
 
-        Assert.Equal(40, (await equipmentRepository.GetAllAsync(CancellationToken.None)).Count);
+        Assert.Equal(40, (await equipmentRepository.GetAllRecordsAsync()).Count);
         Assert.Equal(8, (await categoryRepository.GetAllAsync(CancellationToken.None)).Count);
     }
 
@@ -25,15 +25,15 @@ public class StorageInitializerTests
     {
         using var directory = TestDataDirectory.CreateEmpty();
         Directory.Delete(directory.DirectoryPath);
-        var equipmentRepository = directory.CreateEquipmentRepository();
         var categoryRepository = directory.CreateCategoryRepository();
+        var equipmentRepository = directory.CreateEquipmentRepository(categoryRepository);
         var initializer = new StorageInitializer(
             directory.CreateOptions(), equipmentRepository, categoryRepository, NullLogger<StorageInitializer>.Instance);
 
         await initializer.StartAsync(CancellationToken.None);
 
         Assert.True(Directory.Exists(directory.DirectoryPath));
-        Assert.Empty(await equipmentRepository.GetAllAsync(CancellationToken.None));
+        Assert.Empty(await equipmentRepository.GetAllRecordsAsync());
         Assert.Empty(await categoryRepository.GetAllAsync(CancellationToken.None));
     }
 }

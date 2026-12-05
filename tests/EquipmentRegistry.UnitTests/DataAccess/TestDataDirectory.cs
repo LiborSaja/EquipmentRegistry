@@ -67,19 +67,24 @@ internal sealed class TestDataDirectory : IDisposable
         return options;
     }
 
-    public JsonEquipmentRepository CreateEquipmentRepository()
+    public JsonEquipmentRepository CreateEquipmentRepository(JsonCategoryRepository categoryRepository)
     {
         var repository = new JsonEquipmentRepository(
             new JsonFileStore(NullLogger<JsonFileStore>.Instance),
+            categoryRepository,
             CreateOptions(),
             new FakeTimeProvider(Now),
             NullLogger<JsonEquipmentRepository>.Instance);
         return repository;
     }
 
+    // The equipment repository reads category names from the category repository, so both are loaded.
     public async Task<JsonEquipmentRepository> CreateLoadedEquipmentRepositoryAsync()
     {
-        var repository = CreateEquipmentRepository();
+        var categoryRepository = CreateCategoryRepository();
+        await categoryRepository.LoadAsync(CancellationToken.None);
+
+        var repository = CreateEquipmentRepository(categoryRepository);
         await repository.LoadAsync(CancellationToken.None);
         return repository;
     }

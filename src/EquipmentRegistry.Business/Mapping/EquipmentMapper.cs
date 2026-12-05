@@ -1,6 +1,7 @@
 using EquipmentRegistry.Common.Dto;
 using EquipmentRegistry.Common.Helpers;
 using EquipmentRegistry.DataAccess.Entities;
+using EquipmentRegistry.DataAccess.Interfaces;
 
 namespace EquipmentRegistry.Business.Mapping;
 
@@ -40,18 +41,18 @@ public static class EquipmentMapper
     /// <summary>
     /// Creates a row of the equipment table.
     /// </summary>
-    /// <param name="equipment">The record.</param>
-    /// <param name="categoryName">Displayed name of the record's category.</param>
+    /// <param name="row">The record with its category name.</param>
     /// <returns>The table row.</returns>
-    public static EquipmentListItemDto ToListItemDto(Equipment equipment, string categoryName)
+    public static EquipmentListItemDto ToListItemDto(EquipmentRow row)
     {
+        var equipment = row.Equipment;
         var dto = new EquipmentListItemDto
         {
             Id = equipment.Id,
             InventoryNumber = equipment.InventoryNumber,
             Name = equipment.Name,
             CategoryId = equipment.CategoryId,
-            CategoryName = categoryName,
+            CategoryName = row.CategoryName,
             Status = equipment.Status,
             AssignedTo = equipment.AssignedTo,
             IsDeleted = equipment.IsDeleted,

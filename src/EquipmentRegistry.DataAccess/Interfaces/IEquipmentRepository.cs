@@ -1,3 +1,4 @@
+using EquipmentRegistry.Common.Dto;
 using EquipmentRegistry.DataAccess.Entities;
 
 namespace EquipmentRegistry.DataAccess.Interfaces;
@@ -16,11 +17,31 @@ namespace EquipmentRegistry.DataAccess.Interfaces;
 public interface IEquipmentRepository
 {
     /// <summary>
-    /// Returns all records including the deleted ones; filtering, sorting and paging is done by the caller.
+    /// Returns one page of the records matching the filter, in the requested order, with their category
+    /// names. Filtering, sorting and paging are done by the storage, so a database can do them in its query.
+    /// </summary>
+    /// <param name="query">Filter and sorting; its paging properties are not used.</param>
+    /// <param name="skip">Number of matching records to skip; already computed and checked by the caller.</param>
+    /// <param name="take">Maximum number of records to return; already checked by the caller.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The page of rows and the number of all matching records.</returns>
+    Task<EquipmentSearchResult> SearchAsync(EquipmentQuery query, int skip, int take, CancellationToken ct);
+
+    /// <summary>
+    /// Returns all records matching the filter, in the requested order, with their category names (for the export).
+    /// </summary>
+    /// <param name="query">Filter and sorting; its paging properties are not used.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>All matching rows.</returns>
+    Task<IReadOnlyList<EquipmentRow>> SearchAllAsync(EquipmentQuery query, CancellationToken ct);
+
+    /// <summary>
+    /// Returns the highest inventory number in the format INV-0000 among all records including the deleted ones.
+    /// Records with an inventory number in another format are skipped.
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>All records.</returns>
-    Task<IReadOnlyList<Equipment>> GetAllAsync(CancellationToken ct);
+    /// <returns>The highest inventory number, or null when no record has a valid one.</returns>
+    Task<string?> GetHighestInventoryNumberAsync(CancellationToken ct);
 
     /// <summary>
     /// Returns a record by its identifier, including a deleted one.

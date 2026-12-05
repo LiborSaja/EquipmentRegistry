@@ -3,6 +3,7 @@ using EquipmentRegistry.Common.Dto;
 using EquipmentRegistry.Common.Enums;
 using EquipmentRegistry.Common.Results;
 using EquipmentRegistry.DataAccess.Entities;
+using EquipmentRegistry.UnitTests.DataAccess;
 
 namespace EquipmentRegistry.UnitTests.Business;
 
@@ -215,7 +216,7 @@ public class EquipmentManagerTests
         Assert.Contains(FieldNames.CategoryId, result.Error.FieldErrors.Keys);
         Assert.Contains(FieldNames.PurchaseDate, result.Error.FieldErrors.Keys);
         Assert.Contains(FieldNames.PurchasePrice, result.Error.FieldErrors.Keys);
-        Assert.Equal(40, (await context.EquipmentRepository.GetAllAsync(CancellationToken.None)).Count);
+        Assert.Equal(40, (await context.EquipmentRepository.GetAllRecordsAsync()).Count);
     }
 
     [Fact]
