@@ -3,7 +3,6 @@ using EquipmentRegistry.DataAccess.Repositories;
 using EquipmentRegistry.DataAccess.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.Time.Testing;
 
 namespace EquipmentRegistry.UnitTests.DataAccess;
 
@@ -11,8 +10,6 @@ namespace EquipmentRegistry.UnitTests.DataAccess;
 // (copied to the test output from tests/TestData/zakladni-sada). Deleted on dispose.
 internal sealed class TestDataDirectory : IDisposable
 {
-    public static readonly DateTimeOffset Now = new(2026, 12, 4, 10, 0, 0, TimeSpan.Zero);
-
     public static readonly string BaseDataPath = Path.Combine(AppContext.BaseDirectory, "BaseData");
 
     private TestDataDirectory(string directoryPath)
@@ -73,7 +70,6 @@ internal sealed class TestDataDirectory : IDisposable
             new JsonFileStore(NullLogger<JsonFileStore>.Instance),
             categoryRepository,
             CreateOptions(),
-            new FakeTimeProvider(Now),
             NullLogger<JsonEquipmentRepository>.Instance);
         return repository;
     }

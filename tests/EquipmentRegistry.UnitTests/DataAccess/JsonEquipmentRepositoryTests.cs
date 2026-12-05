@@ -14,6 +14,7 @@ public class JsonEquipmentRepositoryTests
     private static readonly Guid Inv0034Id = Guid.Parse("a1b2c3d4-0000-4000-8000-000000000034");
     private static readonly Guid NotebookCategoryId = Guid.Parse("6f1f6d0c-1b1e-4c55-9a0a-000000000001");
     private static readonly DateTimeOffset BaseDataUpdatedAt = new(2026, 12, 3, 8, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset ChangedAt = new(2026, 12, 4, 10, 0, 0, TimeSpan.Zero);
 
     [Fact]
     public async Task LoadAsync_BaseDataSet_LoadsAllRecordsWithFields()
@@ -171,11 +172,11 @@ public class JsonEquipmentRepositoryTests
     }
 
     [Fact]
-    public async Task AddAsync_NewInventoryNumber_StoresRecordWithNewIdVersionOneAndUpdatedAt()
+    public async Task AddAsync_NewInventoryNumber_StoresRecordWithNewIdAndVersionOne()
     {
         using var directory = TestDataDirectory.CreateWithBaseData();
         var repository = await directory.CreateLoadedEquipmentRepositoryAsync();
-        var equipment = CreateEquipment("INV-0500") with { Id = Guid.Empty, Version = 99 };
+        var equipment = CreateEquipment("INV-0500") with { Id = Guid.Empty, Version = 99, UpdatedAt = ChangedAt };
 
         var result = await repository.AddAsync(equipment, CancellationToken.None);
 
@@ -183,7 +184,7 @@ public class JsonEquipmentRepositoryTests
         Assert.NotNull(result.Equipment);
         Assert.NotEqual(Guid.Empty, result.Equipment.Id);
         Assert.Equal(1, result.Equipment.Version);
-        Assert.Equal(TestDataDirectory.Now, result.Equipment.UpdatedAt);
+        Assert.Equal(ChangedAt, result.Equipment.UpdatedAt);
         Assert.Equal(41, (await repository.GetAllRecordsAsync()).Count);
 
         var reloaded = await directory.CreateLoadedEquipmentRepositoryAsync();
@@ -211,14 +212,14 @@ public class JsonEquipmentRepositoryTests
         using var directory = TestDataDirectory.CreateWithBaseData();
         var repository = await directory.CreateLoadedEquipmentRepositoryAsync();
         var current = await repository.GetByIdAsync(Inv0034Id, CancellationToken.None);
-        var changed = current! with { Name = "Telefon po další úpravě" };
+        var changed = current! with { Name = "Telefon po další úpravě", UpdatedAt = ChangedAt };
 
         var result = await repository.UpdateAsync(changed, 7, CancellationToken.None);
 
         Assert.Equal(RepositoryWriteStatus.Success, result.Status);
         Assert.NotNull(result.Equipment);
         Assert.Equal(8, result.Equipment.Version);
-        Assert.Equal(TestDataDirectory.Now, result.Equipment.UpdatedAt);
+        Assert.Equal(ChangedAt, result.Equipment.UpdatedAt);
         Assert.Equal("Telefon po další úpravě", result.Equipment.Name);
         Assert.Equal("INV-0034", result.Equipment.InventoryNumber);
 
@@ -300,13 +301,13 @@ public class JsonEquipmentRepositoryTests
         var current = await repository.GetByIdAsync(Inv0033Id, CancellationToken.None);
 
         var result = await repository.UpdateAsync(
-            current! with { IsDeleted = true, DeletedAt = TestDataDirectory.Now }, 1, CancellationToken.None);
+            current! with { IsDeleted = true, DeletedAt = ChangedAt }, 1, CancellationToken.None);
 
         var reloaded = await directory.CreateLoadedEquipmentRepositoryAsync();
         var stored = await reloaded.GetByIdAsync(Inv0033Id, CancellationToken.None);
         Assert.True(result.IsSuccess);
         Assert.True(stored!.IsDeleted);
-        Assert.Equal(TestDataDirectory.Now, stored.DeletedAt);
+        Assert.Equal(ChangedAt, stored.DeletedAt);
     }
 
     [Fact]

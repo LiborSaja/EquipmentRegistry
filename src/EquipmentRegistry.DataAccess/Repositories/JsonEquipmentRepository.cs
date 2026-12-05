@@ -25,7 +25,6 @@ public class JsonEquipmentRepository(
     JsonFileStore fileStore,
     ICategoryRepository categoryRepository,
     IOptions<StorageOptions> options,
-    TimeProvider timeProvider,
     ILogger<JsonEquipmentRepository> logger) : IEquipmentRepository
 {
     private const string FileName = "equipment.json";
@@ -130,12 +129,7 @@ public class JsonEquipmentRepository(
                 return duplicateResult;
             }
 
-            var stored = equipment with
-            {
-                Id = Guid.NewGuid(),
-                Version = 1,
-                UpdatedAt = timeProvider.GetUtcNow()
-            };
+            var stored = equipment with { Id = Guid.NewGuid(), Version = 1 };
             var newItems = new List<Equipment>(items) { stored };
 
             await SaveAsync(newItems, ct);
@@ -179,11 +173,7 @@ public class JsonEquipmentRepository(
                 return duplicateResult;
             }
 
-            var stored = equipment with
-            {
-                Version = expectedVersion + 1,
-                UpdatedAt = timeProvider.GetUtcNow()
-            };
+            var stored = equipment with { Version = expectedVersion + 1 };
             var newItems = new List<Equipment>(items);
             newItems[index] = stored;
 

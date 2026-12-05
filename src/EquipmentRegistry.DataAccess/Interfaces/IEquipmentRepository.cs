@@ -52,9 +52,9 @@ public interface IEquipmentRepository
     Task<Equipment?> GetByIdAsync(Guid id, CancellationToken ct);
 
     /// <summary>
-    /// Adds a new record. The repository assigns a new Id, Version 1 and UpdatedAt.
+    /// Adds a new record. The repository assigns a new Id and Version 1.
     /// </summary>
-    /// <param name="equipment">The record to add; its Id, Version and UpdatedAt are ignored.</param>
+    /// <param name="equipment">The record to add; its Id and Version are ignored.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The stored record, or <see cref="RepositoryWriteStatus.DuplicateInventoryNumber"/>
     /// when any record (including a deleted one) already has the inventory number.</returns>
@@ -62,9 +62,9 @@ public interface IEquipmentRepository
 
     /// <summary>
     /// Replaces an existing record when its stored version equals <paramref name="expectedVersion"/>.
-    /// On success the version is incremented and UpdatedAt is set.
+    /// On success the version is incremented.
     /// </summary>
-    /// <param name="equipment">The new state of the record, identified by its Id; its Version and UpdatedAt are ignored.</param>
+    /// <param name="equipment">The new state of the record, identified by its Id; its Version is ignored.</param>
     /// <param name="expectedVersion">The version the caller loaded.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The stored record, or <see cref="RepositoryWriteStatus.NotFound"/>,

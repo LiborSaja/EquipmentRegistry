@@ -4,7 +4,6 @@ using EquipmentRegistry.DataAccess.Repositories;
 using EquipmentRegistry.DataAccess.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace EquipmentRegistry.DataAccess;
@@ -28,7 +27,6 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<JsonFileStore>();
 
         // Singletons: the in-memory data and the write lock must be shared by all requests.

@@ -94,7 +94,7 @@ public class EquipmentManager(
             return OperationResult<EquipmentDetailDto>.Failure(validationError);
         }
 
-        var equipment = EquipmentMapper.ToNewEntity(request);
+        var equipment = EquipmentMapper.ToNewEntity(request) with { UpdatedAt = clock.GetNow() };
         var writeResult = await equipmentRepository.AddAsync(equipment, ct);
         if (!writeResult.IsSuccess)
         {
@@ -160,7 +160,8 @@ public class EquipmentManager(
             return OperationResult<EquipmentDetailDto>.Failure(changeResult.Error);
         }
 
-        var result = await SaveChangeAsync(changeResult.Value, version.Value, ct);
+        var changed = changeResult.Value with { UpdatedAt = clock.GetNow() };
+        var result = await SaveChangeAsync(changed, version.Value, ct);
         if (result.IsSuccess)
         {
             logger.LogInformation("{Action} equipment {InventoryNumber}.", action, result.Value.InventoryNumber);

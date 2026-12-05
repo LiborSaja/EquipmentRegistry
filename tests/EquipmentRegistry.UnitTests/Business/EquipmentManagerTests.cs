@@ -177,6 +177,7 @@ public class EquipmentManagerTests
         Assert.False(result.Value.IsDeleted);
         var stored = await context.EquipmentRepository.GetByIdAsync(result.Value.Id, CancellationToken.None);
         Assert.NotNull(stored);
+        Assert.Equal(BusinessTestContext.Now, stored.UpdatedAt);
     }
 
     [Fact]
@@ -233,6 +234,8 @@ public class EquipmentManagerTests
         Assert.Equal("Monitor po úpravě", result.Value.Name);
         Assert.Equal(2, result.Value.Version);
         Assert.False(result.Value.IsDeleted);
+        var stored = await context.EquipmentRepository.GetByIdAsync(BusinessTestContext.Inv0033Id, CancellationToken.None);
+        Assert.Equal(BusinessTestContext.Now, stored!.UpdatedAt);
     }
 
     [Fact]
