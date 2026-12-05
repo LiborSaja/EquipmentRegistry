@@ -1,0 +1,161 @@
+@* Rendered by Blazor (no Bootstrap JavaScript). Clicks and keys inside the menu do not bubble up, so a click
+   in a table row's menu does not also open the row. *@
+<div class="popup-menu-anchor" @onclick:stopPropagation @onkeydown="HandleKeyDownAsync" @onkeydown:stopPropagation>
+    <button type="button" class="@TriggerClass" title="@TriggerLabel" aria-label="@TriggerLabel"
+            aria-haspopup="menu" aria-expanded="@(_isOpen ? "true" : "false")" aria-controls="@(_isOpen ? _menuId : null)"
+            @ref="_triggerButton" @onclick="Toggle">
+        @TriggerContent
+    </button>
+
+    @if (_isOpen)
+    {
+        @* A transparent layer over the whole page: a click outside the menu lands on it and closes the menu. *@
+        <div class="popup-menu-overlay" @onclick="Close"></div>
+        <div id="@_menuId" class="dropdown-menu show popup-menu" role="menu" aria-label="@MenuLabel">
+            @for (var i = 0; i < Items.Count; i++)
+            {
+                var index = i;
+                var item = Items[index];
+                <button type="button" tabindex="-1"
+                        class="dropdown-item @(item.LooksDisabled ? "popup-menu-item-disabled" : null)"
+                        role="@(item.IsChecked is null ? "menuitem" : "menuitemradio")"
+                        aria-checked="@GetAriaChecked(item)"
+                        aria-disabled="@(item.LooksDisabled ? "true" : null)"
+                        title="@item.Title"
+                        @ref="_itemElements[index]" @onclick="() => SelectAsync(item)">
+                    @if (item.IsChecked is not null)
+                    {
+                        <span class="popup-menu-check" aria-hidden="true">@(item.IsChecked == true ? "✓" : null)</span>
+                    }
+                    @item.Text
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private readonly string _menuId = $"popup-menu-{Guid.NewGuid():N}";
+    private ElementReference _triggerButton;
+    private ElementReference[] _itemElements = [];
+    private bool _isOpen;
+    private int _focusedIndex;
+    private bool _shouldFocusFirstItem;
+
+    /// <summary>
+    /// Content of the button that opens the menu, e.g. an icon.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? TriggerContent { get; set; }
+
+    /// <summary>
+    /// Accessible name and tooltip of the button that opens the menu.
+    /// </summary>
+    [Parameter]
+    public string TriggerLabel { get; set; } = string.Empty;
+
+    /// <summary>
+    /// CSS classes of the button that opens the menu.
+    /// </summary>
+    [Parameter]
+    public string TriggerClass { get; set; } = "btn btn-sm";
+
+    /// <summary>
+    /// Accessible name of the menu.
+    /// </summary>
+    [Parameter]
+    public string MenuLabel { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Items of the menu.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<PopupMenuItem> Items { get; set; } = [];
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (_itemElements.Length != Items.Count)
+        {
+            _itemElements = new ElementReference[Items.Count];
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shouldFocusFirstItem && _isOpen && Items.Count > 0)
+        {
+            _shouldFocusFirstItem = false;
+            _focusedIndex = 0;
+            await _itemElements[0].FocusAsync();
+        }
+    }
+
+    private static string? GetAriaChecked(PopupMenuItem item)
+    {
+        if (item.IsChecked is null)
+        {
+            return null;
+        }
+
+        var ariaChecked = item.IsChecked.Value ? "true" : "false";
+        return ariaChecked;
+    }
+
+    private void Toggle()
+    {
+        _isOpen = !_isOpen;
+        _shouldFocusFirstItem = _isOpen;
+    }
+
+    private void Close()
+    {
+        _isOpen = false;
+    }
+
+    private async Task SelectAsync(PopupMenuItem item)
+    {
+        Close();
+        await item.OnSelect();
+    }
+
+    // Keyboard control of a menu: arrows move between the items, Escape closes the menu and returns the focus
+    // to its button, Tab closes it and lets the browser move the focus on.
+    private async Task HandleKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (!_isOpen || Items.Count == 0)
+        {
+            return;
+        }
+
+        switch (args.Key)
+        {
+            case "Escape":
+                Close();
+                await _triggerButton.FocusAsync();
+                break;
+            case "Tab":
+                Close();
+                break;
+            case "ArrowDown":
+                await FocusItemAsync((_focusedIndex + 1) % Items.Count);
+                break;
+            case "ArrowUp":
+                await FocusItemAsync((_focusedIndex - 1 + Items.Count) % Items.Count);
+                break;
+            case "Home":
+                await FocusItemAsync(0);
+                break;
+            case "End":
+                await FocusItemAsync(Items.Count - 1);
+                break;
+        }
+    }
+
+    private async Task FocusItemAsync(int index)
+    {
+        _focusedIndex = index;
+        await _itemElements[index].FocusAsync();
+    }
+}

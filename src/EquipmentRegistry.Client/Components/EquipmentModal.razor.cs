@@ -41,7 +41,7 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
     private bool _shouldFocusFirstField;
     private Guid? _recordId;
     private EquipmentDetailDto? _record;
-    private EquipmentFormModel _model = EquipmentFormModel.CreateEmpty();
+    private EquipmentFormModel _model = EquipmentFormModel.CreateEmpty(null);
     private EditContext? _editContext;
     private ValidationMessageStore? _messageStore;
     private InputText? _inventoryNumberInput;
@@ -72,14 +72,30 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
     }
 
     /// <summary>
-    /// Opens the popup with an empty form for a new record.
+    /// Opens the popup with an empty form for a new record, with the suggested inventory number filled in.
     /// </summary>
-    public void ShowCreate()
+    /// <returns>A task completed when the form is shown.</returns>
+    public async Task ShowCreateAsync()
     {
         ResetState();
         _recordId = null;
         _isVisible = true;
-        SetModel(EquipmentFormModel.CreateEmpty());
+        _isLoading = true;
+        StateHasChanged();
+
+        // The suggestion is only a convenience: when it cannot be loaded (or no number is left),
+        // the field stays empty and the user types the number.
+        var result = await equipmentApi.GetNextInventoryNumberAsync();
+
+        // The user may have closed the popup (and opened a record) while the suggestion was loading.
+        if (!_isVisible || _recordId is not null)
+        {
+            return;
+        }
+
+        _isLoading = false;
+        var suggestedNumber = result.IsSuccess ? result.Value.InventoryNumber : null;
+        SetModel(EquipmentFormModel.CreateEmpty(suggestedNumber));
         StateHasChanged();
     }
 
@@ -237,6 +253,20 @@ public partial class EquipmentModal(EquipmentApiClient equipmentApi)
 
         // The assignment fields are shown only for the Assigned status, so a changed status must re-render the form.
         StateHasChanged();
+    }
+
+    // Text fields hide their error already while the user types. Hiding it only on change, when the field loses
+    // the focus, would move the buttons under the mouse pointer when the user clicks „Uložit“ right after fixing
+    // the value, and the click would be lost.
+    private void ClearFieldError(string propertyName)
+    {
+        if (_editContext is null)
+        {
+            return;
+        }
+
+        _messageStore?.Clear(_editContext.Field(propertyName));
+        _editContext.NotifyValidationStateChanged();
     }
 
     private void AddError(string apiField, string message)

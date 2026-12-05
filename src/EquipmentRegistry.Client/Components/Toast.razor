@@ -1,0 +1,72 @@
+@implements IDisposable
+
+@* The live region stays in the page all the time, so screen readers announce every new message in it. *@
+<div class="toast-container position-fixed bottom-0 end-0 p-3" role="status" aria-live="polite" aria-atomic="true">
+    @if (_message is not null)
+    {
+        <div class="toast show align-items-center text-bg-success border-0">
+            <div class="d-flex">
+                <div class="toast-body">@_message</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" aria-label="Zavřít oznámení"
+                        @onclick="Hide"></button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly TimeSpan HideDelay = TimeSpan.FromSeconds(5);
+
+    private string? _message;
+    private CancellationTokenSource? _hideTimer;
+
+    /// <summary>
+    /// Shows the message in the corner of the page and hides it after five seconds; replaces a message
+    /// that is still shown.
+    /// </summary>
+    /// <param name="message">The message.</param>
+    public void Show(string message)
+    {
+        CancelHideTimer();
+        _message = message;
+        _hideTimer = new CancellationTokenSource();
+
+        // Not awaited: the caller continues (e.g. reloads the list) while the toast waits to hide itself.
+        _ = HideLaterAsync(_hideTimer.Token);
+        StateHasChanged();
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        CancelHideTimer();
+    }
+
+    private async Task HideLaterAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(HideDelay, token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+
+        _message = null;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void Hide()
+    {
+        CancelHideTimer();
+        _message = null;
+    }
+
+    private void CancelHideTimer()
+    {
+        _hideTimer?.Cancel();
+        _hideTimer?.Dispose();
+        _hideTimer = null;
+    }
+}

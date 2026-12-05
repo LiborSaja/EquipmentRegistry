@@ -1,4 +1,5 @@
-@* Rendered by Blazor (no Bootstrap JavaScript); the confirm-dialog classes keep it above the equipment popup. *@
+@* Rendered by Blazor (no Bootstrap JavaScript); the confirm-dialog classes keep it above the equipment popup.
+   Without the cancel button it is an information dialog with a single OK button. *@
 @if (IsVisible)
 {
     <div class="modal-backdrop show confirm-dialog-backdrop"></div>
@@ -13,10 +14,15 @@
                     <p id="@_messageId" class="mb-0">@Message</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" @ref="_cancelButton" @onclick="OnCancel">
-                        @CancelText
+                    @if (ShowCancelButton)
+                    {
+                        <button type="button" class="btn btn-outline-secondary" @ref="_cancelButton" @onclick="OnCancel">
+                            @CancelText
+                        </button>
+                    }
+                    <button type="button" class="btn @ConfirmButtonClass" @ref="_confirmButton" @onclick="OnConfirm">
+                        @ConfirmText
                     </button>
-                    <button type="button" class="btn @ConfirmButtonClass" @onclick="OnConfirm">@ConfirmText</button>
                 </div>
             </div>
         </div>
@@ -28,6 +34,7 @@
     private readonly string _titleId = $"confirm-title-{Guid.NewGuid():N}";
     private readonly string _messageId = $"confirm-message-{Guid.NewGuid():N}";
     private ElementReference _cancelButton;
+    private ElementReference _confirmButton;
     private bool _wasVisible;
 
     /// <summary>
@@ -67,6 +74,12 @@
     public string ConfirmButtonClass { get; set; } = "btn-primary";
 
     /// <summary>
+    /// False for an information dialog, which has only the confirm (OK) button.
+    /// </summary>
+    [Parameter]
+    public bool ShowCancelButton { get; set; } = true;
+
+    /// <summary>
     /// Raised by the confirm button; the parent hides the dialog and performs the action.
     /// </summary>
     [Parameter]
@@ -82,11 +95,13 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // The safe choice gets the focus when the dialog appears, so pressing Enter does not confirm by accident.
+        // An information dialog has only the OK button.
         var hasJustOpened = IsVisible && !_wasVisible;
         _wasVisible = IsVisible;
         if (hasJustOpened)
         {
-            await _cancelButton.FocusAsync();
+            var buttonToFocus = ShowCancelButton ? _cancelButton : _confirmButton;
+            await buttonToFocus.FocusAsync();
         }
     }
 }

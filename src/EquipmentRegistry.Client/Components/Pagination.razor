@@ -1,52 +1,62 @@
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <span class="text-body-secondary">Celkem záznamů: @TotalCount</span>
+<div class="d-flex align-items-center justify-content-between gap-2">
+    <span class="text-body-secondary">Celkem: @TotalCount</span>
 
-    @if (TotalPages > 1)
-    {
-        <nav aria-label="Stránkování">
-            <ul class="pagination mb-0">
-                <li class="page-item @(Page <= 1 ? "disabled" : null)">
-                    <button type="button" class="page-link" disabled="@(Page <= 1)"
-                            @onclick="() => OnPageChanged.InvokeAsync(Page - 1)">
-                        Předchozí
-                    </button>
-                </li>
-
-                @foreach (var pageNumber in GetPageNumbers())
+    <nav aria-label="Stránkování">
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item @(IsFirstPage ? "disabled" : null)">
+                <button type="button" class="page-link" aria-label="První stránka" title="První stránka"
+                        disabled="@IsFirstPage" @onclick="() => GoToPageAsync(1)">
+                    «
+                </button>
+            </li>
+            <li class="page-item @(IsFirstPage ? "disabled" : null)">
+                <button type="button" class="page-link" aria-label="Předchozí stránka" title="Předchozí stránka"
+                        disabled="@IsFirstPage" @onclick="() => GoToPageAsync(Page - 1)">
+                    ‹
+                </button>
+            </li>
+            <li class="page-item">
+                @if (_isEditing)
                 {
-                    if (pageNumber is null)
-                    {
-                        <li class="page-item disabled"><span class="page-link">…</span></li>
-                    }
-                    else if (pageNumber == Page)
-                    {
-                        <li class="page-item active" aria-current="page"><span class="page-link">@pageNumber</span></li>
-                    }
-                    else
-                    {
-                        var targetPage = pageNumber.Value;
-                        <li class="page-item">
-                            <button type="button" class="page-link" @onclick="() => OnPageChanged.InvokeAsync(targetPage)">
-                                @targetPage
-                            </button>
-                        </li>
-                    }
+                    <input type="number" class="form-control form-control-sm page-jump-input @(_isInputInvalid ? "is-invalid" : null)"
+                           min="1" max="@TotalPages" aria-label="@($"Číslo stránky (1–{TotalPages})")"
+                           aria-invalid="@(_isInputInvalid ? "true" : null)"
+                           @ref="_pageInput" @bind="_pageInputText" @bind:event="oninput"
+                           @onkeyup="HandleInputKeyUpAsync" @onblur="CancelEditing" />
                 }
-
-                <li class="page-item @(Page >= TotalPages ? "disabled" : null)">
-                    <button type="button" class="page-link" disabled="@(Page >= TotalPages)"
-                            @onclick="() => OnPageChanged.InvokeAsync(Page + 1)">
-                        Další
+                else
+                {
+                    <button type="button" class="page-link text-nowrap" title="Přejít na stránku"
+                            aria-label="@($"Stránka {Page} / {TotalPages} – přejít na stránku")"
+                            disabled="@(TotalPages <= 1)" @ref="_pageButton" @onclick="StartEditing">
+                        @Page / @TotalPages
                     </button>
-                </li>
-            </ul>
-        </nav>
-    }
+                }
+            </li>
+            <li class="page-item @(IsLastPage ? "disabled" : null)">
+                <button type="button" class="page-link" aria-label="Další stránka" title="Další stránka"
+                        disabled="@IsLastPage" @onclick="() => GoToPageAsync(Page + 1)">
+                    ›
+                </button>
+            </li>
+            <li class="page-item @(IsLastPage ? "disabled" : null)">
+                <button type="button" class="page-link" aria-label="Poslední stránka" title="Poslední stránka"
+                        disabled="@IsLastPage" @onclick="() => GoToPageAsync(TotalPages)">
+                    »
+                </button>
+            </li>
+        </ul>
+    </nav>
 </div>
 
 @code {
-    // How many pages around the current page get their own button.
-    private const int PagesAroundCurrent = 2;
+    private ElementReference _pageInput;
+    private ElementReference _pageButton;
+    private bool _isEditing;
+    private bool _isInputInvalid;
+    private string? _pageInputText;
+    private bool _shouldFocusInput;
+    private bool _shouldFocusButton;
 
     /// <summary>
     /// Current page number starting at 1.
@@ -55,7 +65,7 @@
     public int Page { get; set; }
 
     /// <summary>
-    /// Number of pages; the page buttons are hidden when there is only one page.
+    /// Number of pages.
     /// </summary>
     [Parameter]
     public int TotalPages { get; set; }
@@ -72,28 +82,86 @@
     [Parameter]
     public EventCallback<int> OnPageChanged { get; set; }
 
-    // Returns the first page, the last page and the pages around the current one; null marks a gap (…).
-    private List<int?> GetPageNumbers()
+    private bool IsFirstPage
     {
-        var pageNumbers = new List<int?>();
-        var previousPage = 0;
-        for (var page = 1; page <= TotalPages; page++)
+        get
         {
-            var isVisible = page == 1 || page == TotalPages || Math.Abs(page - Page) <= PagesAroundCurrent;
-            if (!isVisible)
-            {
-                continue;
-            }
+            var isFirstPage = Page <= 1;
+            return isFirstPage;
+        }
+    }
 
-            if (page - previousPage > 1)
-            {
-                pageNumbers.Add(null);
-            }
+    private bool IsLastPage
+    {
+        get
+        {
+            var isLastPage = Page >= TotalPages;
+            return isLastPage;
+        }
+    }
 
-            pageNumbers.Add(page);
-            previousPage = page;
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shouldFocusInput && _isEditing)
+        {
+            _shouldFocusInput = false;
+            await _pageInput.FocusAsync();
+        }
+        else if (_shouldFocusButton && !_isEditing)
+        {
+            _shouldFocusButton = false;
+            await _pageButton.FocusAsync();
+        }
+    }
+
+    private async Task GoToPageAsync(int page)
+    {
+        await OnPageChanged.InvokeAsync(page);
+    }
+
+    // Clicking „5 / 95“ turns it into a number input for jumping to any page.
+    private void StartEditing()
+    {
+        _pageInputText = Page.ToString();
+        _isInputInvalid = false;
+        _isEditing = true;
+        _shouldFocusInput = true;
+    }
+
+    private void CancelEditing()
+    {
+        _isEditing = false;
+    }
+
+    // Handled on key up: on key down the focus would move to the page button before the browser finishes
+    // the key press, and the button would take the same Enter as a click.
+    private async Task HandleInputKeyUpAsync(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            CancelEditing();
+            _shouldFocusButton = true;
+            return;
         }
 
-        return pageNumbers;
+        if (args.Key != "Enter")
+        {
+            return;
+        }
+
+        // An invalid number keeps the input open and marked, so the user can correct it or press Escape.
+        if (!int.TryParse(_pageInputText, out var page) || page < 1 || page > TotalPages)
+        {
+            _isInputInvalid = true;
+            return;
+        }
+
+        CancelEditing();
+        _shouldFocusButton = true;
+        if (page != Page)
+        {
+            await GoToPageAsync(page);
+        }
     }
 }

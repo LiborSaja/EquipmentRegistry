@@ -3,7 +3,8 @@
 {
     <div class="modal-backdrop show"></div>
     <div class="modal show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="equipment-modal-title">
-        <div class="modal-dialog modal-lg">
+        @* Scrollable: when the content does not fit (a long note), only the body scrolls and the buttons stay visible. *@
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
                     <h2 id="equipment-modal-title" class="modal-title fs-5">@GetTitle()</h2>
@@ -29,7 +30,7 @@
                 else
                 {
                     @* novalidate: the browser must not block the submit, the shared field rules report the errors in Czech. *@
-                    <EditForm EditContext="_editContext" OnValidSubmit="SaveAsync" novalidate>
+                    <EditForm EditContext="_editContext" OnValidSubmit="SaveAsync" class="equipment-form" novalidate>
                         <div class="modal-body">
                             @if (_errorMessage is not null)
                             {
@@ -61,19 +62,33 @@
                                 </div>
                             }
 
+                            @* Two columns keep the whole form on a Full HD screen, including both assignment fields. *@
                             <fieldset disabled="@(IsReadOnly || _isRecordMissing || _isSaving)">
-                                <div class="row g-3">
+                                <div class="row g-2">
                                     <div class="col-md-6">
                                         <label for="equipment-inventory-number" class="form-label">Inventární číslo</label>
                                         <InputText id="equipment-inventory-number" class="form-control" placeholder="INV-0000"
-                                                   @ref="_inventoryNumberInput" @bind-Value="_model.InventoryNumber" />
+                                                   @ref="_inventoryNumberInput" @bind-Value="_model.InventoryNumber"
+                                                   @oninput="() => ClearFieldError(nameof(EquipmentFormModel.InventoryNumber))" />
                                         <ValidationMessage For="() => _model.InventoryNumber" />
                                     </div>
 
                                     <div class="col-md-6">
+                                        <label for="equipment-status" class="form-label">Stav</label>
+                                        <InputSelect id="equipment-status" class="form-select" @bind-Value="_model.Status">
+                                            @foreach (var status in Enum.GetValues<EquipmentStatus>())
+                                            {
+                                                <option value="@status">@EnumDisplayHelper.GetStatusLabel(status)</option>
+                                            }
+                                        </InputSelect>
+                                        <ValidationMessage For="() => _model.Status" />
+                                    </div>
+
+                                    <div class="col-12">
                                         <label for="equipment-name" class="form-label">Název</label>
                                         <InputText id="equipment-name" class="form-control"
-                                                   maxlength="@EquipmentLimits.NameMaxLength" @bind-Value="_model.Name" />
+                                                   maxlength="@EquipmentLimits.NameMaxLength" @bind-Value="_model.Name"
+                                                   @oninput="() => ClearFieldError(nameof(EquipmentFormModel.Name))" />
                                         <ValidationMessage For="() => _model.Name" />
                                     </div>
 
@@ -90,14 +105,28 @@
                                     </div>
 
                                     <div class="col-md-6">
-                                        <label for="equipment-status" class="form-label">Stav</label>
-                                        <InputSelect id="equipment-status" class="form-select" @bind-Value="_model.Status">
-                                            @foreach (var status in Enum.GetValues<EquipmentStatus>())
-                                            {
-                                                <option value="@status">@EnumDisplayHelper.GetStatusLabel(status)</option>
-                                            }
-                                        </InputSelect>
-                                        <ValidationMessage For="() => _model.Status" />
+                                        <label for="equipment-purchase-price" class="form-label">Pořizovací cena (Kč)</label>
+                                        <InputNumber id="equipment-purchase-price" class="form-control" min="0" step="0.01"
+                                                     ParsingErrorMessage="@ErrorMessages.PurchasePriceNotNumber"
+                                                     @bind-Value="_model.PurchasePrice"
+                                                     @oninput="() => ClearFieldError(nameof(EquipmentFormModel.PurchasePrice))" />
+                                        <ValidationMessage For="() => _model.PurchasePrice" />
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="equipment-purchase-date" class="form-label">Datum pořízení</label>
+                                        <InputDate id="equipment-purchase-date" class="form-control"
+                                                   ParsingErrorMessage="@ErrorMessages.DateInvalid"
+                                                   @bind-Value="_model.PurchaseDate" />
+                                        <ValidationMessage For="() => _model.PurchaseDate" />
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="equipment-warranty-until" class="form-label">Záruka do</label>
+                                        <InputDate id="equipment-warranty-until" class="form-control"
+                                                   ParsingErrorMessage="@ErrorMessages.DateInvalid"
+                                                   @bind-Value="_model.WarrantyUntil" />
+                                        <ValidationMessage For="() => _model.WarrantyUntil" />
                                     </div>
 
                                     @if (_model.Status == EquipmentStatus.Assigned)
@@ -106,7 +135,8 @@
                                             <label for="equipment-assigned-to" class="form-label">Přiděleno komu</label>
                                             <InputText id="equipment-assigned-to" class="form-control"
                                                        maxlength="@EquipmentLimits.AssignedToMaxLength"
-                                                       @bind-Value="_model.AssignedTo" />
+                                                       @bind-Value="_model.AssignedTo"
+                                                       @oninput="() => ClearFieldError(nameof(EquipmentFormModel.AssignedTo))" />
                                             <ValidationMessage For="() => _model.AssignedTo" />
                                         </div>
 
@@ -118,30 +148,6 @@
                                             <ValidationMessage For="() => _model.AssignedDate" />
                                         </div>
                                     }
-
-                                    <div class="col-md-6">
-                                        <label for="equipment-purchase-date" class="form-label">Datum pořízení</label>
-                                        <InputDate id="equipment-purchase-date" class="form-control"
-                                                   ParsingErrorMessage="@ErrorMessages.DateInvalid"
-                                                   @bind-Value="_model.PurchaseDate" />
-                                        <ValidationMessage For="() => _model.PurchaseDate" />
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <label for="equipment-purchase-price" class="form-label">Pořizovací cena (Kč)</label>
-                                        <InputNumber id="equipment-purchase-price" class="form-control" min="0" step="0.01"
-                                                     ParsingErrorMessage="@ErrorMessages.PurchasePriceNotNumber"
-                                                     @bind-Value="_model.PurchasePrice" />
-                                        <ValidationMessage For="() => _model.PurchasePrice" />
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <label for="equipment-warranty-until" class="form-label">Záruka do</label>
-                                        <InputDate id="equipment-warranty-until" class="form-control"
-                                                   ParsingErrorMessage="@ErrorMessages.DateInvalid"
-                                                   @bind-Value="_model.WarrantyUntil" />
-                                        <ValidationMessage For="() => _model.WarrantyUntil" />
-                                    </div>
 
                                     @if (IsReadOnly)
                                     {
@@ -155,7 +161,8 @@
                                     <div class="col-12">
                                         <label for="equipment-note" class="form-label">Poznámka</label>
                                         <InputTextArea id="equipment-note" class="form-control" rows="3"
-                                                       maxlength="@EquipmentLimits.NoteMaxLength" @bind-Value="_model.Note" />
+                                                       maxlength="@EquipmentLimits.NoteMaxLength" @bind-Value="_model.Note"
+                                                       @oninput="() => ClearFieldError(nameof(EquipmentFormModel.Note))" />
                                         <ValidationMessage For="() => _model.Note" />
                                     </div>
                                 </div>

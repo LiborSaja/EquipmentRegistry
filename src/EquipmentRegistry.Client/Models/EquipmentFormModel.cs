@@ -72,13 +72,16 @@ public class EquipmentFormModel
     public int? Version { get; private set; }
 
     /// <summary>
-    /// Creates an empty form for a new record; the status is preset to In stock.
+    /// Creates an empty form for a new record; the status is preset to In stock. The suggested inventory
+    /// number is part of the starting values, so it does not count as an unsaved change.
     /// </summary>
+    /// <param name="inventoryNumber">Suggested inventory number; null to leave the field empty.</param>
     /// <returns>The form model.</returns>
-    public static EquipmentFormModel CreateEmpty()
+    public static EquipmentFormModel CreateEmpty(string? inventoryNumber)
     {
         var model = new EquipmentFormModel
         {
+            InventoryNumber = inventoryNumber,
             Status = EquipmentStatus.InStock
         };
         model.RememberOriginalValues();

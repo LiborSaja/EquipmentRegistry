@@ -1,0 +1,19 @@
+<span class="badge rounded-pill text-bg-light border d-inline-flex align-items-center gap-1 fw-normal filter-chip">
+    <span class="text-truncate" title="@Text">@Text</span>
+    <button type="button" class="btn-close filter-chip-remove" aria-label="@($"Odebrat filtr {Text}")"
+            @onclick="OnRemove"></button>
+</span>
+
+@code {
+    /// <summary>
+    /// Description of the active filter, e.g. „Stav: Přiděleno“.
+    /// </summary>
+    [Parameter]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Raised by the ✕ button; the parent removes the filter.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+}

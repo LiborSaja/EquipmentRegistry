@@ -1,76 +1,90 @@
-<div class="table-responsive">
-    <table class="table table-hover align-middle">
-        <thead>
-            <tr>
-                @foreach (var column in Columns)
-                {
-                    var sortColumn = column.SortColumn;
-                    <th scope="col" aria-sort="@GetAriaSort(sortColumn)">
-                        <button type="button" class="btn btn-link p-0 fw-semibold text-reset text-decoration-none"
-                                @onclick="() => OnSort.InvokeAsync(sortColumn)">
-                            @column.Label
-                            <span aria-hidden="true">@GetSortIndicator(sortColumn)</span>
-                        </button>
-                    </th>
-                }
-                <th scope="col" class="text-end">Akce</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var item in Items)
+@* Fixed column widths: long texts are cut with an ellipsis and shown whole in the tooltip. *@
+<table class="table table-sm table-hover align-middle equipment-table">
+    <colgroup>
+        <col class="col-actions" />
+        @foreach (var column in Columns)
+        {
+            <col class="@column.WidthClass" />
+        }
+    </colgroup>
+    <thead>
+        <tr>
+            <th scope="col"><span class="visually-hidden">Akce</span></th>
+            @foreach (var column in Columns)
             {
-                var cellClass = item.IsDeleted ? "text-decoration-line-through text-body-secondary" : null;
-                var openLabel = item.IsDeleted ? "Detail" : "Upravit";
-                <tr @key="item.Id">
-                    <td class="@cellClass">
-                        @item.InventoryNumber
-                        @if (item.IsDeleted)
-                        {
-                            <span class="visually-hidden">(zrušeno)</span>
-                        }
-                    </td>
-                    <td class="@cellClass">@item.Name</td>
-                    <td class="@cellClass">@item.CategoryName</td>
-                    <td class="@cellClass"><StatusBadge Status="item.Status" /></td>
-                    <td class="@cellClass">@(string.IsNullOrEmpty(item.AssignedTo) ? "—" : item.AssignedTo)</td>
-                    <td class="text-end text-nowrap">
-                        <button type="button" class="btn btn-outline-primary btn-sm"
-                                aria-label="@($"{openLabel} {item.InventoryNumber}")"
-                                @onclick="() => OnEdit.InvokeAsync(item)">
-                            @openLabel
-                        </button>
-                        @if (item.IsDeleted)
-                        {
-                            <button type="button" class="btn btn-outline-success btn-sm ms-1"
-                                    aria-label="@($"Obnovit {item.InventoryNumber}")"
-                                    @onclick="() => OnRestore.InvokeAsync(item)">
-                                Obnovit
-                            </button>
-                        }
-                        else
-                        {
-                            <button type="button" class="btn btn-outline-danger btn-sm ms-1"
-                                    aria-label="@($"Zrušit {item.InventoryNumber}")"
-                                    @onclick="() => OnDelete.InvokeAsync(item)">
-                                Zrušit
-                            </button>
-                        }
-                    </td>
-                </tr>
+                var sortColumn = column.SortColumn;
+                <th scope="col" class="text-nowrap" aria-sort="@GetAriaSort(sortColumn)">
+                    <button type="button" class="btn btn-link p-0 fw-semibold text-reset text-decoration-none"
+                            title="Seřadit" @onclick="() => OnSort.InvokeAsync(sortColumn)">
+                        @column.Label<span class="ms-1" aria-hidden="true">@GetSortIndicator(sortColumn)</span>
+                    </button>
+                    @if (sortColumn == EquipmentSortColumn.Category)
+                    {
+                        <PopupMenu TriggerContent="@FunnelIcon"
+                                   TriggerClass="@GetFilterButtonClass(CategoryId is not null)"
+                                   TriggerLabel="@GetFilterLabel("Filtrovat podle kategorie", CategoryId is not null)"
+                                   MenuLabel="Filtr kategorie"
+                                   Items="@GetCategoryFilterItems()" />
+                    }
+                    else if (sortColumn == EquipmentSortColumn.Status)
+                    {
+                        <PopupMenu TriggerContent="@FunnelIcon"
+                                   TriggerClass="@GetFilterButtonClass(Status is not null)"
+                                   TriggerLabel="@GetFilterLabel("Filtrovat podle stavu", Status is not null)"
+                                   MenuLabel="Filtr stavu"
+                                   Items="@GetStatusFilterItems()" />
+                    }
+                </th>
             }
-        </tbody>
-    </table>
-</div>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Items)
+        {
+            var cellClass = item.IsDeleted ? "text-truncate text-decoration-line-through text-body-secondary" : "text-truncate";
+            var assignedTo = string.IsNullOrEmpty(item.AssignedTo) ? "—" : item.AssignedTo;
+            @* The row opens the record on click and on Enter; the menu in the first cell has its own keys. *@
+            <tr @key="item.Id" tabindex="0" @onclick="() => OnOpen.InvokeAsync(item)"
+                @onkeydown="args => HandleRowKeyDownAsync(args, item)">
+                <td>
+                    <PopupMenu TriggerContent="@DotsIcon"
+                               TriggerClass="btn btn-sm btn-link text-body-secondary text-decoration-none py-0 px-1"
+                               TriggerLabel="@($"Akce záznamu {item.InventoryNumber}")"
+                               MenuLabel="@($"Akce záznamu {item.InventoryNumber}")"
+                               Items="@GetRowActions(item)" />
+                </td>
+                <td class="@cellClass">
+                    @item.InventoryNumber
+                    @if (item.IsDeleted)
+                    {
+                        <span class="visually-hidden">(zrušeno)</span>
+                    }
+                </td>
+                <td class="@cellClass" title="@item.Name">@item.Name</td>
+                <td class="@cellClass" title="@item.CategoryName">@item.CategoryName</td>
+                <td class="@cellClass"><StatusBadge Status="item.Status" /></td>
+                <td class="@cellClass" title="@item.AssignedTo">@assignedTo</td>
+            </tr>
+        }
+    </tbody>
+</table>
 
 @code {
-    private static readonly (EquipmentSortColumn SortColumn, string Label)[] Columns =
+    private static readonly (EquipmentSortColumn SortColumn, string Label, string WidthClass)[] Columns =
     [
-        (EquipmentSortColumn.InventoryNumber, "Inventární číslo"),
-        (EquipmentSortColumn.Name, "Název"),
-        (EquipmentSortColumn.Category, "Kategorie"),
-        (EquipmentSortColumn.Status, "Stav"),
-        (EquipmentSortColumn.AssignedTo, "Přiděleno")
+        (EquipmentSortColumn.InventoryNumber, "Inventární číslo", "col-inventory-number"),
+        (EquipmentSortColumn.Name, "Název", "col-name"),
+        (EquipmentSortColumn.Category, "Kategorie", "col-category"),
+        (EquipmentSortColumn.Status, "Stav", "col-status"),
+        (EquipmentSortColumn.AssignedTo, "Přiděleno", "col-assigned-to")
     ];
+
+    private static readonly RenderFragment DotsIcon = @<span aria-hidden="true">⋯</span>;
+
+    private static readonly RenderFragment FunnelIcon =
+        @<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M1 2h14l-5.5 6.5V14l-3-1.5V8.5z" fill="currentColor" />
+        </svg>;
 
     /// <summary>
     /// Records on the current page.
@@ -79,10 +93,16 @@
     public IReadOnlyList<EquipmentListItemDto> Items { get; set; } = [];
 
     /// <summary>
-    /// Column the list is sorted by; marked with the sort indicator.
+    /// Categories offered in the category filter.
     /// </summary>
     [Parameter]
-    public EquipmentSortColumn SortBy { get; set; }
+    public IReadOnlyList<CategoryDto> Categories { get; set; } = [];
+
+    /// <summary>
+    /// Column the user sorted by, marked with the sort indicator; null when the list has its default order.
+    /// </summary>
+    [Parameter]
+    public EquipmentSortColumn? SortBy { get; set; }
 
     /// <summary>
     /// Direction of the sorting.
@@ -91,28 +111,142 @@
     public SortDirection SortDir { get; set; }
 
     /// <summary>
+    /// Selected category filter; null for all categories.
+    /// </summary>
+    [Parameter]
+    public Guid? CategoryId { get; set; }
+
+    /// <summary>
+    /// Selected status filter; null for all statuses.
+    /// </summary>
+    [Parameter]
+    public EquipmentStatus? Status { get; set; }
+
+    /// <summary>
     /// Raised with the column whose header was clicked; the parent decides the new sorting.
     /// </summary>
     [Parameter]
     public EventCallback<EquipmentSortColumn> OnSort { get; set; }
 
     /// <summary>
-    /// Raised by the Upravit button of an active record, or the Detail button of a cancelled record.
+    /// Raised with the category chosen in the category filter, or null for all categories.
     /// </summary>
     [Parameter]
-    public EventCallback<EquipmentListItemDto> OnEdit { get; set; }
+    public EventCallback<Guid?> OnCategoryChanged { get; set; }
 
     /// <summary>
-    /// Raised by the Zrušit button of an active record.
+    /// Raised with the status chosen in the status filter, or null for all statuses.
+    /// </summary>
+    [Parameter]
+    public EventCallback<EquipmentStatus?> OnStatusChanged { get; set; }
+
+    /// <summary>
+    /// Raised by a click on a row (or Enter on it) and by the „Upravit“ / „Detail“ menu items.
+    /// </summary>
+    [Parameter]
+    public EventCallback<EquipmentListItemDto> OnOpen { get; set; }
+
+    /// <summary>
+    /// Raised by the „Zrušit“ menu item of an active record, also for an assigned one: the parent explains
+    /// why that one cannot be cancelled.
     /// </summary>
     [Parameter]
     public EventCallback<EquipmentListItemDto> OnDelete { get; set; }
 
     /// <summary>
-    /// Raised by the Obnovit button of a cancelled record.
+    /// Raised by the „Obnovit“ menu item of a cancelled record.
     /// </summary>
     [Parameter]
     public EventCallback<EquipmentListItemDto> OnRestore { get; set; }
+
+    private async Task HandleRowKeyDownAsync(KeyboardEventArgs args, EquipmentListItemDto item)
+    {
+        if (args.Key == "Enter")
+        {
+            await OnOpen.InvokeAsync(item);
+        }
+    }
+
+    private IReadOnlyList<PopupMenuItem> GetRowActions(EquipmentListItemDto item)
+    {
+        if (item.IsDeleted)
+        {
+            PopupMenuItem[] deletedActions =
+            [
+                new() { Text = "Detail", OnSelect = () => OnOpen.InvokeAsync(item) },
+                new() { Text = "Obnovit", OnSelect = () => OnRestore.InvokeAsync(item) }
+            ];
+            return deletedActions;
+        }
+
+        var isAssigned = item.Status == EquipmentStatus.Assigned;
+        PopupMenuItem[] activeActions =
+        [
+            new() { Text = "Upravit", OnSelect = () => OnOpen.InvokeAsync(item) },
+            new()
+            {
+                Text = "Zrušit",
+                LooksDisabled = isAssigned,
+                Title = isAssigned ? ErrorMessages.CannotDeleteAssigned : null,
+                OnSelect = () => OnDelete.InvokeAsync(item)
+            }
+        ];
+        return activeActions;
+    }
+
+    private List<PopupMenuItem> GetCategoryFilterItems()
+    {
+        var items = new List<PopupMenuItem>
+        {
+            new() { Text = "Vše", IsChecked = CategoryId is null, OnSelect = () => OnCategoryChanged.InvokeAsync(null) }
+        };
+        foreach (var category in Categories)
+        {
+            var categoryId = category.Id;
+            items.Add(new()
+            {
+                Text = category.Name,
+                IsChecked = CategoryId == categoryId,
+                OnSelect = () => OnCategoryChanged.InvokeAsync(categoryId)
+            });
+        }
+
+        return items;
+    }
+
+    private List<PopupMenuItem> GetStatusFilterItems()
+    {
+        var items = new List<PopupMenuItem>
+        {
+            new() { Text = "Vše", IsChecked = Status is null, OnSelect = () => OnStatusChanged.InvokeAsync(null) }
+        };
+        foreach (var status in Enum.GetValues<EquipmentStatus>())
+        {
+            items.Add(new()
+            {
+                Text = EnumDisplayHelper.GetStatusLabel(status),
+                IsChecked = Status == status,
+                OnSelect = () => OnStatusChanged.InvokeAsync(status)
+            });
+        }
+
+        return items;
+    }
+
+    // An active filter has a highlighted funnel, so the user sees why the list is shorter.
+    private static string GetFilterButtonClass(bool isActive)
+    {
+        var buttonClass = isActive
+            ? "btn btn-sm btn-primary py-0 px-1 ms-1"
+            : "btn btn-sm btn-link text-body-secondary py-0 px-1 ms-1";
+        return buttonClass;
+    }
+
+    private static string GetFilterLabel(string label, bool isActive)
+    {
+        var fullLabel = isActive ? $"{label} (filtr je aktivní)" : label;
+        return fullLabel;
+    }
 
     private string? GetAriaSort(EquipmentSortColumn column)
     {

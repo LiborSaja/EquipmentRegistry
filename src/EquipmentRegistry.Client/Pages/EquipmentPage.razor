@@ -2,32 +2,48 @@
 
 <PageTitle>Evidence firemního vybavení</PageTitle>
 
-<div class="d-flex flex-wrap gap-2 mb-3">
-    <button type="button" class="btn btn-primary" disabled="@(_categories.Count == 0)" @onclick="OpenCreateModal">
-        Nový záznam
-    </button>
-    @* A plain link: the browser downloads the file itself, with the current filter and sorting in the URL. *@
-    <a class="btn btn-outline-secondary" href="@GetExportUrl()" download>Export CSV</a>
+<div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+    <div>
+        <label for="equipment-search" class="visually-hidden">Hledat</label>
+        <input id="equipment-search" type="search" class="form-control search-input"
+               placeholder="Hledat inventární číslo nebo název"
+               @bind:get="_query.Search" @bind:set="HandleSearchChangedAsync" @bind:event="oninput" />
+    </div>
+
+    <div class="form-check mb-0">
+        <input id="include-deleted" type="checkbox" class="form-check-input"
+               @bind:get="_query.IncludeDeleted" @bind:set="HandleIncludeDeletedChangedAsync" />
+        <label for="include-deleted" class="form-check-label">Zobrazit zrušené</label>
+    </div>
+
+    <div class="d-flex gap-2 ms-auto">
+        <button type="button" class="btn btn-primary" disabled="@(_categories.Count == 0)" @onclick="OpenCreateModalAsync">
+            Nový záznam
+        </button>
+        @* A plain link: the browser downloads the file itself, with the current filter and sorting in the URL. *@
+        <a class="btn btn-outline-secondary" href="@GetExportUrl()" download>Export CSV</a>
+    </div>
 </div>
 
-<section class="mb-3">
-    <EquipmentFilters Search="@_query.Search"
-                      CategoryId="@_query.CategoryId"
-                      Status="@_query.Status"
-                      IncludeDeleted="@_query.IncludeDeleted"
-                      Categories="@_categories"
-                      OnSearchChanged="HandleSearchChangedAsync"
-                      OnCategoryChanged="HandleCategoryChangedAsync"
-                      OnStatusChanged="HandleStatusChangedAsync"
-                      OnIncludeDeletedChanged="HandleIncludeDeletedChangedAsync" />
-</section>
-
-@if (_actionMessage is not null)
+@if (HasActiveFilter)
 {
-    <div class="alert @(_actionFailed ? "alert-warning" : "alert-success") alert-dismissible"
-         role="@(_actionFailed ? "alert" : "status")">
-        @_actionMessage
-        <button type="button" class="btn-close" aria-label="Zavřít zprávu" @onclick="DismissActionMessage"></button>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2" role="group" aria-label="Aktivní filtry">
+        <span class="text-body-secondary small">Filtry:</span>
+        @if (_query.CategoryId is not null)
+        {
+            <FilterChip Text="@($"Kategorie: {GetCategoryName(_query.CategoryId.Value)}")"
+                        OnRemove="() => HandleCategoryChangedAsync(null)" />
+        }
+        @if (_query.Status is not null)
+        {
+            <FilterChip Text="@($"Stav: {EnumDisplayHelper.GetStatusLabel(_query.Status.Value)}")"
+                        OnRemove="() => HandleStatusChangedAsync(null)" />
+        }
+        @if (!string.IsNullOrWhiteSpace(_query.Search))
+        {
+            <FilterChip Text="@($"Hledání: „{_query.Search.Trim()}“")" OnRemove="RemoveSearchAsync" />
+        }
+        <button type="button" class="btn btn-link btn-sm p-0" @onclick="ClearFiltersAsync">Zrušit filtry</button>
     </div>
 }
 
@@ -39,26 +55,35 @@ else if (_result is null)
 {
     <StateMessage Kind="StateMessageKind.Loading" />
 }
-else if (_result.Items.Count == 0)
-{
-    <StateMessage Kind="StateMessageKind.Empty" />
-}
 else
 {
-    @* While a newer page is loading, the current one stays visible (dimmed) to avoid flickering. *@
+    @* While a newer page is loading, the current one stays visible (dimmed) to avoid flickering. The header
+       stays visible for an empty result too, so the column filters can still be changed. *@
     <div class="@(_isLoading ? "opacity-50" : null)" aria-busy="@(_isLoading ? "true" : "false")">
         <EquipmentTable Items="@_result.Items"
-                        SortBy="@_query.SortBy"
+                        Categories="@_categories"
+                        SortBy="@_sortColumn"
                         SortDir="@_query.SortDir"
+                        CategoryId="@_query.CategoryId"
+                        Status="@_query.Status"
                         OnSort="HandleSortAsync"
-                        OnEdit="OpenRecordAsync"
+                        OnCategoryChanged="HandleCategoryChangedAsync"
+                        OnStatusChanged="HandleStatusChangedAsync"
+                        OnOpen="OpenRecordAsync"
                         OnDelete="RequestDelete"
                         OnRestore="RestoreAsync" />
 
-        <Pagination Page="@_result.Page"
-                    TotalPages="@_result.TotalPages"
-                    TotalCount="@_result.TotalCount"
-                    OnPageChanged="HandlePageChangedAsync" />
+        @if (_result.Items.Count == 0)
+        {
+            <StateMessage Kind="StateMessageKind.Empty" />
+        }
+        else
+        {
+            <Pagination Page="@_result.Page"
+                        TotalPages="@_result.TotalPages"
+                        TotalCount="@_result.TotalCount"
+                        OnPageChanged="HandlePageChangedAsync" />
+        }
     </div>
 }
 
@@ -72,3 +97,12 @@ else
                ConfirmButtonClass="btn-danger"
                OnConfirm="DeleteConfirmedAsync"
                OnCancel="CancelDelete" />
+
+<ConfirmDialog IsVisible="@(_infoMessage is not null)"
+               Title="Akci nelze provést"
+               Message="@(_infoMessage ?? string.Empty)"
+               ConfirmText="OK"
+               ShowCancelButton="false"
+               OnConfirm="CloseInfo" />
+
+<Toast @ref="_toast" />

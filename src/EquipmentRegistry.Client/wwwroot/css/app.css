@@ -36,6 +36,95 @@ a, .btn-link {
     color: red;
 }
 
+/* Equipment table: fixed column widths, long texts are cut with an ellipsis (the whole text is in the tooltip). */
+.equipment-table {
+    table-layout: fixed;
+}
+
+.equipment-table .col-actions {
+    width: 2.75rem;
+}
+
+.equipment-table .col-inventory-number {
+    width: 9.5rem;
+}
+
+.equipment-table .col-category {
+    width: 11rem;
+}
+
+.equipment-table .col-status {
+    width: 8rem;
+}
+
+.equipment-table .col-assigned-to {
+    width: 14rem;
+}
+
+.equipment-table tbody tr {
+    cursor: pointer;
+}
+
+.equipment-table tbody tr:focus-visible {
+    outline: 2px solid #258cfb;
+    outline-offset: -2px;
+}
+
+.search-input {
+    width: 22rem;
+}
+
+.filter-chip {
+    max-width: 20rem;
+    font-size: 0.875rem;
+}
+
+.filter-chip-remove {
+    font-size: 0.6rem;
+}
+
+.page-jump-input {
+    width: 5rem;
+}
+
+/* Row menu and column filters: the menu opens next to its button, above a transparent layer that closes it
+   on a click outside. */
+.popup-menu-anchor {
+    position: relative;
+    display: inline-block;
+}
+
+.popup-menu-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+}
+
+.popup-menu {
+    top: 0;
+    left: 100%;
+    margin-left: 0.25rem;
+}
+
+.popup-menu-check {
+    display: inline-block;
+    width: 1.25rem;
+}
+
+/* Looks disabled but still reacts to a click, which explains why the action is not possible. */
+.popup-menu-item-disabled {
+    color: var(--bs-tertiary-color);
+}
+
+/* The form sits between the modal content and its body, so it must pass the scrollable modal layout on:
+   only the body scrolls, the header and the buttons stay visible. */
+.modal-dialog-scrollable .equipment-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
 /* The confirm dialog can be opened over the equipment popup, so it is placed above the popup and its backdrop. */
 .modal-backdrop.confirm-dialog-backdrop {
     z-index: 1060;

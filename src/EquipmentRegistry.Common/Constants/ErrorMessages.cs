@@ -48,7 +48,7 @@ public static class ErrorMessages
 
     public const string EquipmentNotFound = "Záznam nebyl nalezen.";
     public const string ConcurrencyConflict = "Záznam mezitím upravil někdo jiný. Načtěte prosím aktuální data.";
-    public const string CannotDeleteAssigned = "Vybavení ve stavu Přiděleno nelze zrušit. Nejprve změňte jeho stav.";
+    public const string CannotDeleteAssigned = "Přidělené vybavení nelze zrušit. Nejdříve změňte jeho stav.";
     public const string AlreadyDeleted = "Záznam je již zrušený.";
     public const string DeletedIsReadOnly = "Zrušený záznam nelze upravit. Nejprve ho obnovte.";
     public const string CannotRestoreActive = "Obnovit lze jen zrušený záznam.";

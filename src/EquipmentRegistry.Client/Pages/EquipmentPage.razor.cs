@@ -9,8 +9,8 @@ namespace EquipmentRegistry.Client.Pages;
 
 /// <summary>
 /// Page with the equipment list. Holds the state of the filters, sorting and paging and reloads
-/// the list from the API on every change. Opens the popup for creating and editing records and
-/// cancels (soft deletes) and restores records from the table.
+/// the list from the API on every change. Opens the popup for creating and editing records,
+/// cancels (soft deletes) and restores records from the table and reports the results.
 /// </summary>
 public partial class EquipmentPage(EquipmentApiClient equipmentApi, CategoryApiClient categoryApi) : IDisposable
 {
@@ -28,12 +28,26 @@ public partial class EquipmentPage(EquipmentApiClient equipmentApi, CategoryApiC
     private CancellationTokenSource? _searchDebounce;
     private CancellationTokenSource? _loadCancellation;
     private EquipmentListItemDto? _itemToDelete;
-    private string? _actionMessage;
-    private bool _actionFailed;
+    private string? _infoMessage;
     private bool _isActionRunning;
+
+    // The column the user sorted by; null until the user picks one (or after the third click on a column).
+    private EquipmentSortColumn? _sortColumn;
 
     // Assigned by @ref when the page renders for the first time, before the user can click anything.
     private EquipmentModal _equipmentModal = null!;
+    private Toast _toast = null!;
+
+    private bool HasActiveFilter
+    {
+        get
+        {
+            var hasActiveFilter = !string.IsNullOrWhiteSpace(_query.Search)
+                || _query.CategoryId is not null
+                || _query.Status is not null;
+            return hasActiveFilter;
+        }
+    }
 
     /// <inheritdoc />
     public void Dispose()
@@ -112,20 +126,43 @@ public partial class EquipmentPage(EquipmentApiClient equipmentApi, CategoryApiC
         await ReloadFromFirstPageAsync();
     }
 
+    private async Task RemoveSearchAsync()
+    {
+        _query.Search = null;
+        await ReloadFromFirstPageAsync();
+    }
+
+    // „Zobrazit zrušené“ is not a filter of the list but a view option, so it stays as it is.
+    private async Task ClearFiltersAsync()
+    {
+        _query.Search = null;
+        _query.CategoryId = null;
+        _query.Status = null;
+        await ReloadFromFirstPageAsync();
+    }
+
+    // Each click on a column moves it to the next state: none → ascending → descending → none.
     private async Task HandleSortAsync(EquipmentSortColumn column)
     {
-        if (_query.SortBy == column)
+        if (_sortColumn != column)
         {
-            _query.SortDir = _query.SortDir == SortDirection.Ascending
-                ? SortDirection.Descending
-                : SortDirection.Ascending;
+            _sortColumn = column;
+            _query.SortDir = SortDirection.Ascending;
+        }
+        else if (_query.SortDir == SortDirection.Ascending)
+        {
+            _query.SortDir = SortDirection.Descending;
         }
         else
         {
-            _query.SortBy = column;
+            _sortColumn = null;
             _query.SortDir = SortDirection.Ascending;
         }
 
+        // Without a chosen column the list is sorted by inventory number ascending. With inventory numbers
+        // assigned one after another this is effectively the order of creation, and unlike the order of the
+        // records in the data file it stays valid when the data move to a database.
+        _query.SortBy = _sortColumn ?? EquipmentSortColumn.InventoryNumber;
         await ReloadFromFirstPageAsync();
     }
 
@@ -191,28 +228,38 @@ public partial class EquipmentPage(EquipmentApiClient equipmentApi, CategoryApiC
         return url;
     }
 
-    private void OpenCreateModal()
+    private string GetCategoryName(Guid categoryId)
     {
-        _actionMessage = null;
-        _equipmentModal.ShowCreate();
+        var name = _categories.FirstOrDefault(category => category.Id == categoryId)?.Name ?? string.Empty;
+        return name;
+    }
+
+    private async Task OpenCreateModalAsync()
+    {
+        await _equipmentModal.ShowCreateAsync();
     }
 
     private async Task OpenRecordAsync(EquipmentListItemDto item)
     {
-        _actionMessage = null;
         await _equipmentModal.ShowEditAsync(item.Id);
     }
 
     private async Task HandleSavedAsync()
     {
-        _actionMessage = SavedMessage;
-        _actionFailed = false;
+        _toast.Show(SavedMessage);
         await LoadEquipmentAsync();
     }
 
+    // Assigned equipment cannot be cancelled, so the user learns why right away instead of confirming first.
+    // The server checks the rule again, e.g. when someone else has just assigned the equipment.
     private void RequestDelete(EquipmentListItemDto item)
     {
-        _actionMessage = null;
+        if (item.Status == EquipmentStatus.Assigned)
+        {
+            _infoMessage = ErrorMessages.CannotDeleteAssigned;
+            return;
+        }
+
         _itemToDelete = item;
     }
 
@@ -263,15 +310,22 @@ public partial class EquipmentPage(EquipmentApiClient equipmentApi, CategoryApiC
     // the shown data are outdated.
     private async Task FinishActionAsync(ApiResult<EquipmentDetailDto> result, string successMessage)
     {
-        _actionMessage = result.IsSuccess ? successMessage : result.ErrorMessage;
-        _actionFailed = !result.IsSuccess;
+        if (result.IsSuccess)
+        {
+            _toast.Show(successMessage);
+        }
+        else
+        {
+            _infoMessage = result.ErrorMessage;
+        }
+
         _isActionRunning = false;
         await LoadEquipmentAsync();
     }
 
-    private void DismissActionMessage()
+    private void CloseInfo()
     {
-        _actionMessage = null;
+        _infoMessage = null;
     }
 
     private void CancelPendingSearch()
