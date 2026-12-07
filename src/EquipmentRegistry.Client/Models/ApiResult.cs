@@ -57,7 +57,7 @@ public sealed class ApiResult<T>
     /// <returns>The successful result.</returns>
     public static ApiResult<T> Success(T value)
     {
-        var result = new ApiResult<T>(value, null, null, new FieldErrors());
+        var result = new ApiResult<T>(value, null, null, []);
         return result;
     }
 
@@ -71,7 +71,7 @@ public sealed class ApiResult<T>
     public static ApiResult<T> Failure(
         HttpStatusCode? statusCode, string errorMessage, FieldErrors? fieldErrors = null)
     {
-        var result = new ApiResult<T>(default, statusCode, errorMessage, fieldErrors ?? new FieldErrors());
+        var result = new ApiResult<T>(default, statusCode, errorMessage, fieldErrors ?? []);
         return result;
     }
 }

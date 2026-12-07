@@ -8,11 +8,12 @@ namespace EquipmentRegistry.Common.Helpers;
 /// <summary>
 /// Normalizes, checks, parses and formats inventory numbers in the format INV-0000.
 /// </summary>
-public static class InventoryNumberHelper
+public static partial class InventoryNumberHelper
 {
     private const string Prefix = "INV-";
 
-    private static readonly Regex InventoryNumberRegex = new(EquipmentLimits.InventoryNumberPattern);
+    [GeneratedRegex(EquipmentLimits.InventoryNumberPattern)]
+    private static partial Regex InventoryNumberRegex { get; }
 
     /// <summary>
     /// Removes leading and trailing whitespace; the letters keep their case, so "inv-0042" stays invalid.

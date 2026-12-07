@@ -13,6 +13,7 @@ public class CategoriesController(ICategoryManager categoryManager) : Controller
     /// <summary>
     /// Returns all categories sorted by name in Czech order.
     /// </summary>
+    /// <param name="ct">Cancellation token; cancelled when the client disconnects.</param>
     /// <returns>All categories.</returns>
     [HttpGet]
     public async Task<IActionResult> GetAll(CancellationToken ct)

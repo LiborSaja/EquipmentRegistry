@@ -51,7 +51,7 @@ public static class OperationResultExtensions
         return created;
     }
 
-    private static IActionResult ToErrorResult(OperationError error, ControllerBase controller)
+    private static ActionResult ToErrorResult(OperationError error, ControllerBase controller)
     {
         var response = error.Type switch
         {

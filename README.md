@@ -188,6 +188,18 @@ dotnet test
 Bez nainstalovaného prohlížeče E2E test selže s hláškou Playwrightu, která uvádí stejný instalační
 příkaz.
 
+**Sledování E2E testu v okně prohlížeče.** Test běží bez okna (headless), aby byl rychlý a fungoval
+i na počítači bez displeje (CI). Pro sledování scénáře stačí v `AppFixture.InitializeAsync` dočasně
+změnit spuštění prohlížeče:
+
+```csharp
+_browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = false, SlowMo = 500 });
+```
+
+`Headless = false` otevře okno prohlížeče a `SlowMo = 500` zpomalí každou akci o půl sekundy. Místo
+Chromia od Playwrightu lze použít i nainstalovaný prohlížeč – `Channel = "msedge"` (Edge) nebo
+`Channel = "chrome"` (Chrome). Změna slouží jen pro ruční sledování a necommituje se.
+
 ---
 
 ## Architektura
@@ -451,6 +463,21 @@ datum „dnes“ by mohlo krátce po půlnoci vyjít jako „zítra“ a projít
   Pro firmu v jiné zemi stačí změnit nastavení, kód zůstává stejný.
 - Aktuální čas se získává přes `TimeProvider` (v Business vrstvě obalený třídou `BusinessClock`),
   aby šlo v testech nastavit konkrétní „dnešek“ a spolehlivě otestovat hraniční případy.
+
+### Rozhodnutí nad rámec zadání
+
+Zadání tyto situace neřeší, proto jsme zvolili chování, které odpovídá logice evidence:
+
+- **Datum přidělení nesmí být v budoucnosti ani dříve než datum pořízení.** Vychází ze stejné
+  logiky jako pravidla zadání pro datum pořízení a záruku – vybavení nelze přidělit dřív, než bylo
+  koupeno, ani dopředu. Přiložená data toto pravidlo splňují.
+- **Inventární číslo lze změnit.** Zadání vyžaduje jeho formát a jedinečnost, ne neměnnost. Překlep
+  v čísle by jinak nešlo opravit; jedinečnost se kontroluje i při úpravě.
+- **Zrušený záznam je jen pro čtení.** Zrušené vybavení je vyřazené z evidence, jeho tichá úprava
+  by byla matoucí. Popup ho zobrazí včetně data zrušení; upravit ho lze až po obnovení.
+- **Návrh dalšího inventárního čísla.** U nového záznamu se předvyplní nejvyšší existující číslo + 1
+  (včetně zrušených), aby uživatel nemusel hledat volné číslo. Je to jen návrh – číslo lze přepsat
+  a jedinečnost dál ověřuje server při zápisu. Mezery v řadě se nehledají, aby byl návrh předvídatelný.
 
 ---
 
