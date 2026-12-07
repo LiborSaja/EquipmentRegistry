@@ -133,12 +133,32 @@ zbytečná závislost. Vzhled zajišťuje Bootstrap ze šablony.
 **Požadavky:** .NET 10 SDK (verze je zafixovaná v `global.json` na 10.0.404, povolena je novější
 10.0.x). Při prvním sestavení se stáhnou NuGet balíčky, potom aplikace běží zcela offline.
 
+**Stažení zdrojového kódu** – jednou z cest:
+
+- přes git:
+
+  ```bash
+  git clone https://github.com/LiborSaja/EquipmentRegistry.git
+  cd EquipmentRegistry
+  ```
+
+- jako ZIP: na stránce repozitáře **Code → Download ZIP**, archiv rozbalit (pravé tlačítko →
+  Extrahovat vše) a přejít do složky `EquipmentRegistry-main`, ve které je tento `README.md`.
+  Rozbalení obvykle vytvoří dvě vnořené složky stejného jména – správná je ta vnitřní.
+
+Všechny následující příkazy se spouštějí z této kořenové složky.
+
+**Z příkazové řádky:**
+
 ```bash
 dotnet run --project src/EquipmentRegistry.Api
 ```
 
-Aplikace poběží na adrese `http://localhost:5000` (otevře se v prohlížeči). Při startu se v konzoli
-zaloguje použitý datový adresář a počet načtených záznamů.
+Aplikace poběží na adrese `http://localhost:5000` – otevřete ji v prohlížeči. Při startu se v konzoli
+zaloguje použitý datový adresář a počet načtených záznamů. Ukončí se klávesou Ctrl+C.
+
+**Ve Visual Studiu 2026** s workloadem „ASP.NET and web development“: otevřete `EquipmentRegistry.slnx`,
+jako spouštěný projekt ponechte `EquipmentRegistry.Api` a stiskněte F5. Prohlížeč se otevře sám.
 
 Pro jednoduché spuštění na jakémkoli počítači běží aplikace lokálně na HTTP – bez nutnosti instalovat
 a důvěřovat vývojovému certifikátu. V produkci by běžela na HTTPS, typicky za reverzní proxy (IIS,
