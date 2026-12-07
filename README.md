@@ -174,8 +174,14 @@ dotnet run --project src/EquipmentRegistry.Api -- --Storage:DataDirectory=C:/ces
 ```
 
 Například velká sada (1000 záznamů): `--Storage:DataDirectory=../../tests/TestData/velka-sada`
-(relativní cesta se počítá od složky projektu `src/EquipmentRegistry.Api`). Pozor, aplikace soubory
-v adresáři přepisuje.
+(relativní cesta se počítá od složky projektu `src/EquipmentRegistry.Api`).
+
+**Pozor:** aplikace soubory v adresáři při každé změně přepisuje. Pokud adresář ukazuje do
+`tests/TestData` (velká i základní sada), změní se data, nad kterými běží automatické testy, a testy
+pak mohou selhat. Po zkoušení data vraťte:
+
+- u klonu z gitu příkazem `git checkout -- tests/TestData`,
+- u staženého ZIPu rozbalením složky `tests/TestData` z archivu znovu.
 
 ### Testy
 
@@ -205,8 +211,13 @@ Poté se spustí všechny testy:
 dotnet test
 ```
 
-Bez nainstalovaného prohlížeče E2E test selže s hláškou Playwrightu, která uvádí stejný instalační
-příkaz.
+Ve Visual Studiu: **Test → Průzkumník testů → Spustit všechny testy**. Před spuštěním je potřeba
+zastavit běžící aplikaci (Shift+F5), jinak build testů selže na zamčených souborech. I tady E2E test
+potřebuje nainstalovaný Chromium (příkaz výše).
+
+Bez nainstalovaného prohlížeče E2E test selže s chybou Playwrightu „Executable doesn't exist“. Příkaz,
+který Playwright v hlášce doporučí, počítá s PowerShellem 7 (`pwsh`) a jinou složkou – na Windows
+použijte instalační příkaz výše.
 
 **Sledování E2E testu v okně prohlížeče.** Test běží bez okna (headless), aby byl rychlý a fungoval
 i na počítači bez displeje (CI). Pro sledování scénáře stačí v `AppFixture.InitializeAsync` dočasně
